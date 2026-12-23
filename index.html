@@ -1,0 +1,2075 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Scotch Game trainer</title>
+<meta name="claude:search" content="An interactive chess opening trainer for the Scotch Game (Schottische Partie), mainly from Black's side, for club beginners. You play moves on a board, learn each line with short explanations, then drill it from memory; wrong moves are explained with the best reply. Purple thistle and tartan look.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Alegreya:wght@800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b1020);--ink:light-dark(#24122e,#f3eaf6);--soft:light-dark(#66536f,#c3b0cc);--tint:light-dark(#f3eaf6,#2b1a34);--line:light-dark(#d9c8e0,#4a3356);--main:light-dark(#5a2a72,#c79ade);--on:light-dark(#fff,#1b1020);--good:light-dark(#1f6b45,#7fd3a5);--bad:light-dark(#b3203a,#ff97a6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Alegreya,Georgia,serif;font-weight:800;line-height:1.05;margin:0}
+h2{font-size:32px}h3{font-size:19px;margin:0 0 8px}p{margin:0}
+.band{padding:28px max(4vw,16px)}.in{max-width:1120px;margin:auto}
+button,.btn{font:700 17px/1.2 "Alegreya Sans",system-ui,sans-serif;color:var(--ink);background:var(--tint);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button[aria-pressed=true],.go{background:var(--main)!important;color:var(--on)!important;border-color:var(--main)}
+button:disabled{opacity:.4;cursor:default}:focus-visible{outline:3px solid var(--good);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{padding:22px max(4vw,16px);color:#fff;background-color:#4b2260;background-image:
+repeating-linear-gradient(90deg,#0000 0 34px,#1f6b4599 34px 58px,#0000 58px 74px,#ffffff66 74px 76px,#0000 76px 92px),
+repeating-linear-gradient(0deg,#0000 0 34px,#1f6b4599 34px 58px,#0000 58px 74px,#ffffff66 74px 76px,#0000 76px 92px)}
+header div{max-width:1120px;margin:auto}
+header h1{font-size:clamp(30px,5vw,44px);background:#4b2260;display:inline-block;padding:8px 16px 10px;margin-left:-16px}
+</style>
+<header><div><h1>Scotch Game trainer</h1></div></header>
+<style>
+.play{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:28px;padding-top:20px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1}.bar i{flex:1}
+#wrap{position:relative;aspect-ratio:1;user-select:none;-webkit-user-select:none}
+#board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);height:100%;border-radius:4px;overflow:hidden}
+#board button{all:unset;position:relative;background:#eee3f2;cursor:pointer;touch-action:manipulation;overflow:visible}
+#board .d{background:#a583b6}
+#board button:focus-visible{box-shadow:inset 0 0 0 4px #1f6b45}
+#board .last{background:#d8d9a4}#board .d.last{background:#a9ab6c}
+#board .sel{background:#8fc7a6!important}
+#board .hint{box-shadow:inset 0 0 0 5px #1f6b45}
+#board .to::after{content:"";position:absolute;inset:36%;border-radius:50%;background:#1f6b45aa}
+#board .to.has::after{inset:4%;background:none;border:4px solid #1f6b45aa}
+#board svg{position:absolute;inset:3%;width:94%;height:94%;pointer-events:none}
+#board small{position:absolute;font:700 13px/1 "Alegreya Sans",sans-serif;color:#4b2260;pointer-events:none}
+#board .d small{color:#fff}
+.f{right:3px;bottom:3px}.r{left:3px;top:3px}
+#arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.coach{display:flex;flex-direction:column;gap:14px}
+.coach h2{font-size:28px}
+#turn{font-weight:700;color:var(--soft)}
+#say{background:var(--tint);border-radius:6px;padding:16px;min-height:128px;font-size:19px;line-height:1.4}
+#say b{display:block;font-size:22px;margin-bottom:4px}
+#say.good b{color:var(--good)}#say.bad b{color:var(--bad)}
+#moves{display:flex;flex-wrap:wrap;gap:2px 4px;align-items:center}
+#moves button{min-height:36px;padding:3px 7px;background:none;border-color:transparent;font-weight:500}
+#moves .now{background:var(--tint);border-color:var(--line);font-weight:800}
+#moves span{color:var(--soft);padding-left:4px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:680px){.play{grid-template-columns:minmax(0,1fr);gap:14px}.bar i{display:none}#say{min-height:150px}.coach h2{font-size:24px}}
+</style>
+<main class="band"><div class="in play">
+<div class="bar"><button id="sb">Play Black</button><button id="sw">Play White</button><i></i><button id="ml">Learn</button><button id="md">Drill</button><button id="mm">Mixed drill</button></div>
+<div id="wrap"><div id="board" role="group" aria-label="Chess board"></div><svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg></div>
+<div class="coach">
+<div><h2 id="name"></h2><p id="turn"></p></div>
+<div id="say" aria-live="polite"></div>
+<div class="row" id="ctl"><button id="back">Back</button><button id="next">Next</button><button id="tip">Hint</button><button id="again">Restart</button><button id="flip">Flip board</button></div>
+<div class="row" id="end" hidden><button id="e1" class="go"></button><a class="btn" id="on" target="_blank" rel="noopener">Play on at Lichess</a></div>
+<div id="moves"></div>
+</div></div></main>
+<style>
+#lines{background:var(--tint)}
+#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:24px;margin-top:18px}
+#list button{display:flex;width:100%;justify-content:space-between;gap:12px;text-align:left;background:var(--bg);margin-bottom:6px;font-weight:500}
+#list i{display:flex;gap:3px;flex:none}#list i u{width:12px;height:12px;border-radius:50%;border:2px solid var(--good)}#list i u.on{background:var(--good)}
+button[aria-pressed=true] i u{border-color:currentColor!important}button[aria-pressed=true] i u.on{background:currentColor!important}
+.sub{color:var(--soft);margin-top:6px;max-width:66ch}
+</style>
+<section class="band" id="lines"><div class="in"><h2>Pick a line</h2><p class="sub">A drill without mistakes fills one dot. Mixed drill picks a line at random without telling you which, and favours the ones with fewer dots.</p><div id="list"></div><p class="sub"><button id="wipe">Reset progress</button></p></div></section>
+<style>
+.cheat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);margin-top:18px}
+.cheat>*{padding:11px 12px 11px 0;border-top:1px solid var(--line)}.cheat b{color:var(--main);font-size:19px}
+.cheat .h{border:0;font-weight:700;color:var(--soft)}
+@media(max-width:600px){.cheat{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cheat .w{grid-column:1/-1;border:0;padding-top:0}.cheat .h.w{display:none}}
+</style>
+<section class="band"><div class="in"><h2>Black's answers on one page</h2><p class="sub">After 1.e4 e5 2.Nf3 Nc6 3.d4, always take: 3...exd4. Then it depends on White.</p><div class="cheat" id="cheat"></div>
+<p class="sub" style="margin-top:24px">White plays something that isn't here? Ask three questions: is anything of mine attacked, is anything of theirs undefended, and can I develop a piece towards the centre or castle?</p>
+<p class="sub">Lines and feedback were checked with Stockfish 16. Quick engine scores can be slightly off in close positions, so treat small differences as a matter of taste.</p></div></section>
+<script>
+/*
+ * Copyright (c) 2020, Jeff Hlywa (jhlywa@gmail.com)
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+ * POSSIBILITY OF SUCH DAMAGE.
+ *
+ *----------------------------------------------------------------------------*/
+
+/* minified license below  */
+
+/* @license
+ * Copyright (c) 2018, Jeff Hlywa (jhlywa@gmail.com)
+ * Released under the BSD license
+ * https://github.com/jhlywa/chess.js/blob/master/LICENSE
+ */
+
+var Chess = function(fen) {
+  var BLACK = 'b'
+  var WHITE = 'w'
+
+  var EMPTY = -1
+
+  var PAWN = 'p'
+  var KNIGHT = 'n'
+  var BISHOP = 'b'
+  var ROOK = 'r'
+  var QUEEN = 'q'
+  var KING = 'k'
+
+  var SYMBOLS = 'pnbrqkPNBRQK'
+
+  var DEFAULT_POSITION =
+    'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+
+  var POSSIBLE_RESULTS = ['1-0', '0-1', '1/2-1/2', '*']
+
+  var PAWN_OFFSETS = {
+    b: [16, 32, 17, 15],
+    w: [-16, -32, -17, -15]
+  }
+
+  var PIECE_OFFSETS = {
+    n: [-18, -33, -31, -14, 18, 33, 31, 14],
+    b: [-17, -15, 17, 15],
+    r: [-16, 1, 16, -1],
+    q: [-17, -16, -15, 1, 17, 16, 15, -1],
+    k: [-17, -16, -15, 1, 17, 16, 15, -1]
+  }
+
+  // prettier-ignore
+  var ATTACKS = [
+    20, 0, 0, 0, 0, 0, 0, 24,  0, 0, 0, 0, 0, 0,20, 0,
+     0,20, 0, 0, 0, 0, 0, 24,  0, 0, 0, 0, 0,20, 0, 0,
+     0, 0,20, 0, 0, 0, 0, 24,  0, 0, 0, 0,20, 0, 0, 0,
+     0, 0, 0,20, 0, 0, 0, 24,  0, 0, 0,20, 0, 0, 0, 0,
+     0, 0, 0, 0,20, 0, 0, 24,  0, 0,20, 0, 0, 0, 0, 0,
+     0, 0, 0, 0, 0,20, 2, 24,  2,20, 0, 0, 0, 0, 0, 0,
+     0, 0, 0, 0, 0, 2,53, 56, 53, 2, 0, 0, 0, 0, 0, 0,
+    24,24,24,24,24,24,56,  0, 56,24,24,24,24,24,24, 0,
+     0, 0, 0, 0, 0, 2,53, 56, 53, 2, 0, 0, 0, 0, 0, 0,
+     0, 0, 0, 0, 0,20, 2, 24,  2,20, 0, 0, 0, 0, 0, 0,
+     0, 0, 0, 0,20, 0, 0, 24,  0, 0,20, 0, 0, 0, 0, 0,
+     0, 0, 0,20, 0, 0, 0, 24,  0, 0, 0,20, 0, 0, 0, 0,
+     0, 0,20, 0, 0, 0, 0, 24,  0, 0, 0, 0,20, 0, 0, 0,
+     0,20, 0, 0, 0, 0, 0, 24,  0, 0, 0, 0, 0,20, 0, 0,
+    20, 0, 0, 0, 0, 0, 0, 24,  0, 0, 0, 0, 0, 0,20
+  ];
+
+  // prettier-ignore
+  var RAYS = [
+     17,  0,  0,  0,  0,  0,  0, 16,  0,  0,  0,  0,  0,  0, 15, 0,
+      0, 17,  0,  0,  0,  0,  0, 16,  0,  0,  0,  0,  0, 15,  0, 0,
+      0,  0, 17,  0,  0,  0,  0, 16,  0,  0,  0,  0, 15,  0,  0, 0,
+      0,  0,  0, 17,  0,  0,  0, 16,  0,  0,  0, 15,  0,  0,  0, 0,
+      0,  0,  0,  0, 17,  0,  0, 16,  0,  0, 15,  0,  0,  0,  0, 0,
+      0,  0,  0,  0,  0, 17,  0, 16,  0, 15,  0,  0,  0,  0,  0, 0,
+      0,  0,  0,  0,  0,  0, 17, 16, 15,  0,  0,  0,  0,  0,  0, 0,
+      1,  1,  1,  1,  1,  1,  1,  0, -1, -1,  -1,-1, -1, -1, -1, 0,
+      0,  0,  0,  0,  0,  0,-15,-16,-17,  0,  0,  0,  0,  0,  0, 0,
+      0,  0,  0,  0,  0,-15,  0,-16,  0,-17,  0,  0,  0,  0,  0, 0,
+      0,  0,  0,  0,-15,  0,  0,-16,  0,  0,-17,  0,  0,  0,  0, 0,
+      0,  0,  0,-15,  0,  0,  0,-16,  0,  0,  0,-17,  0,  0,  0, 0,
+      0,  0,-15,  0,  0,  0,  0,-16,  0,  0,  0,  0,-17,  0,  0, 0,
+      0,-15,  0,  0,  0,  0,  0,-16,  0,  0,  0,  0,  0,-17,  0, 0,
+    -15,  0,  0,  0,  0,  0,  0,-16,  0,  0,  0,  0,  0,  0,-17
+  ];
+
+  var SHIFTS = { p: 0, n: 1, b: 2, r: 3, q: 4, k: 5 }
+
+  var FLAGS = {
+    NORMAL: 'n',
+    CAPTURE: 'c',
+    BIG_PAWN: 'b',
+    EP_CAPTURE: 'e',
+    PROMOTION: 'p',
+    KSIDE_CASTLE: 'k',
+    QSIDE_CASTLE: 'q'
+  }
+
+  var BITS = {
+    NORMAL: 1,
+    CAPTURE: 2,
+    BIG_PAWN: 4,
+    EP_CAPTURE: 8,
+    PROMOTION: 16,
+    KSIDE_CASTLE: 32,
+    QSIDE_CASTLE: 64
+  }
+
+  var RANK_1 = 7
+  var RANK_2 = 6
+  var RANK_3 = 5
+  var RANK_4 = 4
+  var RANK_5 = 3
+  var RANK_6 = 2
+  var RANK_7 = 1
+  var RANK_8 = 0
+
+  // prettier-ignore
+  var SQUARES = {
+    a8:   0, b8:   1, c8:   2, d8:   3, e8:   4, f8:   5, g8:   6, h8:   7,
+    a7:  16, b7:  17, c7:  18, d7:  19, e7:  20, f7:  21, g7:  22, h7:  23,
+    a6:  32, b6:  33, c6:  34, d6:  35, e6:  36, f6:  37, g6:  38, h6:  39,
+    a5:  48, b5:  49, c5:  50, d5:  51, e5:  52, f5:  53, g5:  54, h5:  55,
+    a4:  64, b4:  65, c4:  66, d4:  67, e4:  68, f4:  69, g4:  70, h4:  71,
+    a3:  80, b3:  81, c3:  82, d3:  83, e3:  84, f3:  85, g3:  86, h3:  87,
+    a2:  96, b2:  97, c2:  98, d2:  99, e2: 100, f2: 101, g2: 102, h2: 103,
+    a1: 112, b1: 113, c1: 114, d1: 115, e1: 116, f1: 117, g1: 118, h1: 119
+  };
+
+  var ROOKS = {
+    w: [
+      { square: SQUARES.a1, flag: BITS.QSIDE_CASTLE },
+      { square: SQUARES.h1, flag: BITS.KSIDE_CASTLE }
+    ],
+    b: [
+      { square: SQUARES.a8, flag: BITS.QSIDE_CASTLE },
+      { square: SQUARES.h8, flag: BITS.KSIDE_CASTLE }
+    ]
+  }
+
+  var board = new Array(128)
+  var kings = { w: EMPTY, b: EMPTY }
+  var turn = WHITE
+  var castling = { w: 0, b: 0 }
+  var ep_square = EMPTY
+  var half_moves = 0
+  var move_number = 1
+  var history = []
+  var header = {}
+
+  /* if the user passes in a fen string, load it, else default to
+   * starting position
+   */
+  if (typeof fen === 'undefined') {
+    load(DEFAULT_POSITION)
+  } else {
+    load(fen)
+  }
+
+  function clear(keep_headers) {
+    if (typeof keep_headers === 'undefined') {
+      keep_headers = false
+    }
+
+    board = new Array(128)
+    kings = { w: EMPTY, b: EMPTY }
+    turn = WHITE
+    castling = { w: 0, b: 0 }
+    ep_square = EMPTY
+    half_moves = 0
+    move_number = 1
+    history = []
+    if (!keep_headers) header = {}
+    update_setup(generate_fen())
+  }
+
+  function reset() {
+    load(DEFAULT_POSITION)
+  }
+
+  function load(fen, keep_headers) {
+    if (typeof keep_headers === 'undefined') {
+      keep_headers = false
+    }
+
+    var tokens = fen.split(/\s+/)
+    var position = tokens[0]
+    var square = 0
+
+    if (!validate_fen(fen).valid) {
+      return false
+    }
+
+    clear(keep_headers)
+
+    for (var i = 0; i < position.length; i++) {
+      var piece = position.charAt(i)
+
+      if (piece === '/') {
+        square += 8
+      } else if (is_digit(piece)) {
+        square += parseInt(piece, 10)
+      } else {
+        var color = piece < 'a' ? WHITE : BLACK
+        put({ type: piece.toLowerCase(), color: color }, algebraic(square))
+        square++
+      }
+    }
+
+    turn = tokens[1]
+
+    if (tokens[2].indexOf('K') > -1) {
+      castling.w |= BITS.KSIDE_CASTLE
+    }
+    if (tokens[2].indexOf('Q') > -1) {
+      castling.w |= BITS.QSIDE_CASTLE
+    }
+    if (tokens[2].indexOf('k') > -1) {
+      castling.b |= BITS.KSIDE_CASTLE
+    }
+    if (tokens[2].indexOf('q') > -1) {
+      castling.b |= BITS.QSIDE_CASTLE
+    }
+
+    ep_square = tokens[3] === '-' ? EMPTY : SQUARES[tokens[3]]
+    half_moves = parseInt(tokens[4], 10)
+    move_number = parseInt(tokens[5], 10)
+
+    update_setup(generate_fen())
+
+    return true
+  }
+
+  /* TODO: this function is pretty much crap - it validates structure but
+   * completely ignores content (e.g. doesn't verify that each side has a king)
+   * ... we should rewrite this, and ditch the silly error_number field while
+   * we're at it
+   */
+  function validate_fen(fen) {
+    var errors = {
+      0: 'No errors.',
+      1: 'FEN string must contain six space-delimited fields.',
+      2: '6th field (move number) must be a positive integer.',
+      3: '5th field (half move counter) must be a non-negative integer.',
+      4: '4th field (en-passant square) is invalid.',
+      5: '3rd field (castling availability) is invalid.',
+      6: '2nd field (side to move) is invalid.',
+      7: "1st field (piece positions) does not contain 8 '/'-delimited rows.",
+      8: '1st field (piece positions) is invalid [consecutive numbers].',
+      9: '1st field (piece positions) is invalid [invalid piece].',
+      10: '1st field (piece positions) is invalid [row too large].',
+      11: 'Illegal en-passant square'
+    }
+
+    /* 1st criterion: 6 space-seperated fields? */
+    var tokens = fen.split(/\s+/)
+    if (tokens.length !== 6) {
+      return { valid: false, error_number: 1, error: errors[1] }
+    }
+
+    /* 2nd criterion: move number field is a integer value > 0? */
+    if (isNaN(tokens[5]) || parseInt(tokens[5], 10) <= 0) {
+      return { valid: false, error_number: 2, error: errors[2] }
+    }
+
+    /* 3rd criterion: half move counter is an integer >= 0? */
+    if (isNaN(tokens[4]) || parseInt(tokens[4], 10) < 0) {
+      return { valid: false, error_number: 3, error: errors[3] }
+    }
+
+    /* 4th criterion: 4th field is a valid e.p.-string? */
+    if (!/^(-|[abcdefgh][36])$/.test(tokens[3])) {
+      return { valid: false, error_number: 4, error: errors[4] }
+    }
+
+    /* 5th criterion: 3th field is a valid castle-string? */
+    if (!/^(KQ?k?q?|Qk?q?|kq?|q|-)$/.test(tokens[2])) {
+      return { valid: false, error_number: 5, error: errors[5] }
+    }
+
+    /* 6th criterion: 2nd field is "w" (white) or "b" (black)? */
+    if (!/^(w|b)$/.test(tokens[1])) {
+      return { valid: false, error_number: 6, error: errors[6] }
+    }
+
+    /* 7th criterion: 1st field contains 8 rows? */
+    var rows = tokens[0].split('/')
+    if (rows.length !== 8) {
+      return { valid: false, error_number: 7, error: errors[7] }
+    }
+
+    /* 8th criterion: every row is valid? */
+    for (var i = 0; i < rows.length; i++) {
+      /* check for right sum of fields AND not two numbers in succession */
+      var sum_fields = 0
+      var previous_was_number = false
+
+      for (var k = 0; k < rows[i].length; k++) {
+        if (!isNaN(rows[i][k])) {
+          if (previous_was_number) {
+            return { valid: false, error_number: 8, error: errors[8] }
+          }
+          sum_fields += parseInt(rows[i][k], 10)
+          previous_was_number = true
+        } else {
+          if (!/^[prnbqkPRNBQK]$/.test(rows[i][k])) {
+            return { valid: false, error_number: 9, error: errors[9] }
+          }
+          sum_fields += 1
+          previous_was_number = false
+        }
+      }
+      if (sum_fields !== 8) {
+        return { valid: false, error_number: 10, error: errors[10] }
+      }
+    }
+
+    if (
+      (tokens[3][1] == '3' && tokens[1] == 'w') ||
+      (tokens[3][1] == '6' && tokens[1] == 'b')
+    ) {
+      return { valid: false, error_number: 11, error: errors[11] }
+    }
+
+    /* everything's okay! */
+    return { valid: true, error_number: 0, error: errors[0] }
+  }
+
+  function generate_fen() {
+    var empty = 0
+    var fen = ''
+
+    for (var i = SQUARES.a8; i <= SQUARES.h1; i++) {
+      if (board[i] == null) {
+        empty++
+      } else {
+        if (empty > 0) {
+          fen += empty
+          empty = 0
+        }
+        var color = board[i].color
+        var piece = board[i].type
+
+        fen += color === WHITE ? piece.toUpperCase() : piece.toLowerCase()
+      }
+
+      if ((i + 1) & 0x88) {
+        if (empty > 0) {
+          fen += empty
+        }
+
+        if (i !== SQUARES.h1) {
+          fen += '/'
+        }
+
+        empty = 0
+        i += 8
+      }
+    }
+
+    var cflags = ''
+    if (castling[WHITE] & BITS.KSIDE_CASTLE) {
+      cflags += 'K'
+    }
+    if (castling[WHITE] & BITS.QSIDE_CASTLE) {
+      cflags += 'Q'
+    }
+    if (castling[BLACK] & BITS.KSIDE_CASTLE) {
+      cflags += 'k'
+    }
+    if (castling[BLACK] & BITS.QSIDE_CASTLE) {
+      cflags += 'q'
+    }
+
+    /* do we have an empty castling flag? */
+    cflags = cflags || '-'
+    var epflags = ep_square === EMPTY ? '-' : algebraic(ep_square)
+
+    return [fen, turn, cflags, epflags, half_moves, move_number].join(' ')
+  }
+
+  function set_header(args) {
+    for (var i = 0; i < args.length; i += 2) {
+      if (typeof args[i] === 'string' && typeof args[i + 1] === 'string') {
+        header[args[i]] = args[i + 1]
+      }
+    }
+    return header
+  }
+
+  /* called when the initial board setup is changed with put() or remove().
+   * modifies the SetUp and FEN properties of the header object.  if the FEN is
+   * equal to the default position, the SetUp and FEN are deleted
+   * the setup is only updated if history.length is zero, ie moves haven't been
+   * made.
+   */
+  function update_setup(fen) {
+    if (history.length > 0) return
+
+    if (fen !== DEFAULT_POSITION) {
+      header['SetUp'] = '1'
+      header['FEN'] = fen
+    } else {
+      delete header['SetUp']
+      delete header['FEN']
+    }
+  }
+
+  function get(square) {
+    var piece = board[SQUARES[square]]
+    return piece ? { type: piece.type, color: piece.color } : null
+  }
+
+  function put(piece, square) {
+    /* check for valid piece object */
+    if (!('type' in piece && 'color' in piece)) {
+      return false
+    }
+
+    /* check for piece */
+    if (SYMBOLS.indexOf(piece.type.toLowerCase()) === -1) {
+      return false
+    }
+
+    /* check for valid square */
+    if (!(square in SQUARES)) {
+      return false
+    }
+
+    var sq = SQUARES[square]
+
+    /* don't let the user place more than one king */
+    if (
+      piece.type == KING &&
+      !(kings[piece.color] == EMPTY || kings[piece.color] == sq)
+    ) {
+      return false
+    }
+
+    board[sq] = { type: piece.type, color: piece.color }
+    if (piece.type === KING) {
+      kings[piece.color] = sq
+    }
+
+    update_setup(generate_fen())
+
+    return true
+  }
+
+  function remove(square) {
+    var piece = get(square)
+    board[SQUARES[square]] = null
+    if (piece && piece.type === KING) {
+      kings[piece.color] = EMPTY
+    }
+
+    update_setup(generate_fen())
+
+    return piece
+  }
+
+  function build_move(board, from, to, flags, promotion) {
+    var move = {
+      color: turn,
+      from: from,
+      to: to,
+      flags: flags,
+      piece: board[from].type
+    }
+
+    if (promotion) {
+      move.flags |= BITS.PROMOTION
+      move.promotion = promotion
+    }
+
+    if (board[to]) {
+      move.captured = board[to].type
+    } else if (flags & BITS.EP_CAPTURE) {
+      move.captured = PAWN
+    }
+    return move
+  }
+
+  function generate_moves(options) {
+    function add_move(board, moves, from, to, flags) {
+      /* if pawn promotion */
+      if (
+        board[from].type === PAWN &&
+        (rank(to) === RANK_8 || rank(to) === RANK_1)
+      ) {
+        var pieces = [QUEEN, ROOK, BISHOP, KNIGHT]
+        for (var i = 0, len = pieces.length; i < len; i++) {
+          moves.push(build_move(board, from, to, flags, pieces[i]))
+        }
+      } else {
+        moves.push(build_move(board, from, to, flags))
+      }
+    }
+
+    var moves = []
+    var us = turn
+    var them = swap_color(us)
+    var second_rank = { b: RANK_7, w: RANK_2 }
+
+    var first_sq = SQUARES.a8
+    var last_sq = SQUARES.h1
+    var single_square = false
+
+    /* do we want legal moves? */
+    var legal =
+      typeof options !== 'undefined' && 'legal' in options
+        ? options.legal
+        : true
+
+    /* are we generating moves for a single square? */
+    if (typeof options !== 'undefined' && 'square' in options) {
+      if (options.square in SQUARES) {
+        first_sq = last_sq = SQUARES[options.square]
+        single_square = true
+      } else {
+        /* invalid square */
+        return []
+      }
+    }
+
+    for (var i = first_sq; i <= last_sq; i++) {
+      /* did we run off the end of the board */
+      if (i & 0x88) {
+        i += 7
+        continue
+      }
+
+      var piece = board[i]
+      if (piece == null || piece.color !== us) {
+        continue
+      }
+
+      if (piece.type === PAWN) {
+        /* single square, non-capturing */
+        var square = i + PAWN_OFFSETS[us][0]
+        if (board[square] == null) {
+          add_move(board, moves, i, square, BITS.NORMAL)
+
+          /* double square */
+          var square = i + PAWN_OFFSETS[us][1]
+          if (second_rank[us] === rank(i) && board[square] == null) {
+            add_move(board, moves, i, square, BITS.BIG_PAWN)
+          }
+        }
+
+        /* pawn captures */
+        for (j = 2; j < 4; j++) {
+          var square = i + PAWN_OFFSETS[us][j]
+          if (square & 0x88) continue
+
+          if (board[square] != null && board[square].color === them) {
+            add_move(board, moves, i, square, BITS.CAPTURE)
+          } else if (square === ep_square) {
+            add_move(board, moves, i, ep_square, BITS.EP_CAPTURE)
+          }
+        }
+      } else {
+        for (var j = 0, len = PIECE_OFFSETS[piece.type].length; j < len; j++) {
+          var offset = PIECE_OFFSETS[piece.type][j]
+          var square = i
+
+          while (true) {
+            square += offset
+            if (square & 0x88) break
+
+            if (board[square] == null) {
+              add_move(board, moves, i, square, BITS.NORMAL)
+            } else {
+              if (board[square].color === us) break
+              add_move(board, moves, i, square, BITS.CAPTURE)
+              break
+            }
+
+            /* break, if knight or king */
+            if (piece.type === 'n' || piece.type === 'k') break
+          }
+        }
+      }
+    }
+
+    /* check for castling if: a) we're generating all moves, or b) we're doing
+     * single square move generation on the king's square
+     */
+    if (!single_square || last_sq === kings[us]) {
+      /* king-side castling */
+      if (castling[us] & BITS.KSIDE_CASTLE) {
+        var castling_from = kings[us]
+        var castling_to = castling_from + 2
+
+        if (
+          board[castling_from + 1] == null &&
+          board[castling_to] == null &&
+          !attacked(them, kings[us]) &&
+          !attacked(them, castling_from + 1) &&
+          !attacked(them, castling_to)
+        ) {
+          add_move(board, moves, kings[us], castling_to, BITS.KSIDE_CASTLE)
+        }
+      }
+
+      /* queen-side castling */
+      if (castling[us] & BITS.QSIDE_CASTLE) {
+        var castling_from = kings[us]
+        var castling_to = castling_from - 2
+
+        if (
+          board[castling_from - 1] == null &&
+          board[castling_from - 2] == null &&
+          board[castling_from - 3] == null &&
+          !attacked(them, kings[us]) &&
+          !attacked(them, castling_from - 1) &&
+          !attacked(them, castling_to)
+        ) {
+          add_move(board, moves, kings[us], castling_to, BITS.QSIDE_CASTLE)
+        }
+      }
+    }
+
+    /* return all pseudo-legal moves (this includes moves that allow the king
+     * to be captured)
+     */
+    if (!legal) {
+      return moves
+    }
+
+    /* filter out illegal moves */
+    var legal_moves = []
+    for (var i = 0, len = moves.length; i < len; i++) {
+      make_move(moves[i])
+      if (!king_attacked(us)) {
+        legal_moves.push(moves[i])
+      }
+      undo_move()
+    }
+
+    return legal_moves
+  }
+
+  /* convert a move from 0x88 coordinates to Standard Algebraic Notation
+   * (SAN)
+   *
+   * @param {boolean} sloppy Use the sloppy SAN generator to work around over
+   * disambiguation bugs in Fritz and Chessbase.  See below:
+   *
+   * r1bqkbnr/ppp2ppp/2n5/1B1pP3/4P3/8/PPPP2PP/RNBQK1NR b KQkq - 2 4
+   * 4. ... Nge7 is overly disambiguated because the knight on c6 is pinned
+   * 4. ... Ne7 is technically the valid SAN
+   */
+  function move_to_san(move, sloppy) {
+    var output = ''
+
+    if (move.flags & BITS.KSIDE_CASTLE) {
+      output = 'O-O'
+    } else if (move.flags & BITS.QSIDE_CASTLE) {
+      output = 'O-O-O'
+    } else {
+      var disambiguator = get_disambiguator(move, sloppy)
+
+      if (move.piece !== PAWN) {
+        output += move.piece.toUpperCase() + disambiguator
+      }
+
+      if (move.flags & (BITS.CAPTURE | BITS.EP_CAPTURE)) {
+        if (move.piece === PAWN) {
+          output += algebraic(move.from)[0]
+        }
+        output += 'x'
+      }
+
+      output += algebraic(move.to)
+
+      if (move.flags & BITS.PROMOTION) {
+        output += '=' + move.promotion.toUpperCase()
+      }
+    }
+
+    make_move(move)
+    if (in_check()) {
+      if (in_checkmate()) {
+        output += '#'
+      } else {
+        output += '+'
+      }
+    }
+    undo_move()
+
+    return output
+  }
+
+  // parses all of the decorators out of a SAN string
+  function stripped_san(move) {
+    return move.replace(/=/, '').replace(/[+#]?[?!]*$/, '')
+  }
+
+  function attacked(color, square) {
+    for (var i = SQUARES.a8; i <= SQUARES.h1; i++) {
+      /* did we run off the end of the board */
+      if (i & 0x88) {
+        i += 7
+        continue
+      }
+
+      /* if empty square or wrong color */
+      if (board[i] == null || board[i].color !== color) continue
+
+      var piece = board[i]
+      var difference = i - square
+      var index = difference + 119
+
+      if (ATTACKS[index] & (1 << SHIFTS[piece.type])) {
+        if (piece.type === PAWN) {
+          if (difference > 0) {
+            if (piece.color === WHITE) return true
+          } else {
+            if (piece.color === BLACK) return true
+          }
+          continue
+        }
+
+        /* if the piece is a knight or a king */
+        if (piece.type === 'n' || piece.type === 'k') return true
+
+        var offset = RAYS[index]
+        var j = i + offset
+
+        var blocked = false
+        while (j !== square) {
+          if (board[j] != null) {
+            blocked = true
+            break
+          }
+          j += offset
+        }
+
+        if (!blocked) return true
+      }
+    }
+
+    return false
+  }
+
+  function king_attacked(color) {
+    return attacked(swap_color(color), kings[color])
+  }
+
+  function in_check() {
+    return king_attacked(turn)
+  }
+
+  function in_checkmate() {
+    return in_check() && generate_moves().length === 0
+  }
+
+  function in_stalemate() {
+    return !in_check() && generate_moves().length === 0
+  }
+
+  function insufficient_material() {
+    var pieces = {}
+    var bishops = []
+    var num_pieces = 0
+    var sq_color = 0
+
+    for (var i = SQUARES.a8; i <= SQUARES.h1; i++) {
+      sq_color = (sq_color + 1) % 2
+      if (i & 0x88) {
+        i += 7
+        continue
+      }
+
+      var piece = board[i]
+      if (piece) {
+        pieces[piece.type] = piece.type in pieces ? pieces[piece.type] + 1 : 1
+        if (piece.type === BISHOP) {
+          bishops.push(sq_color)
+        }
+        num_pieces++
+      }
+    }
+
+    /* k vs. k */
+    if (num_pieces === 2) {
+      return true
+    } else if (
+      /* k vs. kn .... or .... k vs. kb */
+      num_pieces === 3 &&
+      (pieces[BISHOP] === 1 || pieces[KNIGHT] === 1)
+    ) {
+      return true
+    } else if (num_pieces === pieces[BISHOP] + 2) {
+      /* kb vs. kb where any number of bishops are all on the same color */
+      var sum = 0
+      var len = bishops.length
+      for (var i = 0; i < len; i++) {
+        sum += bishops[i]
+      }
+      if (sum === 0 || sum === len) {
+        return true
+      }
+    }
+
+    return false
+  }
+
+  function in_threefold_repetition() {
+    /* TODO: while this function is fine for casual use, a better
+     * implementation would use a Zobrist key (instead of FEN). the
+     * Zobrist key would be maintained in the make_move/undo_move functions,
+     * avoiding the costly that we do below.
+     */
+    var moves = []
+    var positions = {}
+    var repetition = false
+
+    while (true) {
+      var move = undo_move()
+      if (!move) break
+      moves.push(move)
+    }
+
+    while (true) {
+      /* remove the last two fields in the FEN string, they're not needed
+       * when checking for draw by rep */
+      var fen = generate_fen()
+        .split(' ')
+        .slice(0, 4)
+        .join(' ')
+
+      /* has the position occurred three or move times */
+      positions[fen] = fen in positions ? positions[fen] + 1 : 1
+      if (positions[fen] >= 3) {
+        repetition = true
+      }
+
+      if (!moves.length) {
+        break
+      }
+      make_move(moves.pop())
+    }
+
+    return repetition
+  }
+
+  function push(move) {
+    history.push({
+      move: move,
+      kings: { b: kings.b, w: kings.w },
+      turn: turn,
+      castling: { b: castling.b, w: castling.w },
+      ep_square: ep_square,
+      half_moves: half_moves,
+      move_number: move_number
+    })
+  }
+
+  function make_move(move) {
+    var us = turn
+    var them = swap_color(us)
+    push(move)
+
+    board[move.to] = board[move.from]
+    board[move.from] = null
+
+    /* if ep capture, remove the captured pawn */
+    if (move.flags & BITS.EP_CAPTURE) {
+      if (turn === BLACK) {
+        board[move.to - 16] = null
+      } else {
+        board[move.to + 16] = null
+      }
+    }
+
+    /* if pawn promotion, replace with new piece */
+    if (move.flags & BITS.PROMOTION) {
+      board[move.to] = { type: move.promotion, color: us }
+    }
+
+    /* if we moved the king */
+    if (board[move.to].type === KING) {
+      kings[board[move.to].color] = move.to
+
+      /* if we castled, move the rook next to the king */
+      if (move.flags & BITS.KSIDE_CASTLE) {
+        var castling_to = move.to - 1
+        var castling_from = move.to + 1
+        board[castling_to] = board[castling_from]
+        board[castling_from] = null
+      } else if (move.flags & BITS.QSIDE_CASTLE) {
+        var castling_to = move.to + 1
+        var castling_from = move.to - 2
+        board[castling_to] = board[castling_from]
+        board[castling_from] = null
+      }
+
+      /* turn off castling */
+      castling[us] = ''
+    }
+
+    /* turn off castling if we move a rook */
+    if (castling[us]) {
+      for (var i = 0, len = ROOKS[us].length; i < len; i++) {
+        if (
+          move.from === ROOKS[us][i].square &&
+          castling[us] & ROOKS[us][i].flag
+        ) {
+          castling[us] ^= ROOKS[us][i].flag
+          break
+        }
+      }
+    }
+
+    /* turn off castling if we capture a rook */
+    if (castling[them]) {
+      for (var i = 0, len = ROOKS[them].length; i < len; i++) {
+        if (
+          move.to === ROOKS[them][i].square &&
+          castling[them] & ROOKS[them][i].flag
+        ) {
+          castling[them] ^= ROOKS[them][i].flag
+          break
+        }
+      }
+    }
+
+    /* if big pawn move, update the en passant square */
+    if (move.flags & BITS.BIG_PAWN) {
+      if (turn === 'b') {
+        ep_square = move.to - 16
+      } else {
+        ep_square = move.to + 16
+      }
+    } else {
+      ep_square = EMPTY
+    }
+
+    /* reset the 50 move counter if a pawn is moved or a piece is captured */
+    if (move.piece === PAWN) {
+      half_moves = 0
+    } else if (move.flags & (BITS.CAPTURE | BITS.EP_CAPTURE)) {
+      half_moves = 0
+    } else {
+      half_moves++
+    }
+
+    if (turn === BLACK) {
+      move_number++
+    }
+    turn = swap_color(turn)
+  }
+
+  function undo_move() {
+    var old = history.pop()
+    if (old == null) {
+      return null
+    }
+
+    var move = old.move
+    kings = old.kings
+    turn = old.turn
+    castling = old.castling
+    ep_square = old.ep_square
+    half_moves = old.half_moves
+    move_number = old.move_number
+
+    var us = turn
+    var them = swap_color(turn)
+
+    board[move.from] = board[move.to]
+    board[move.from].type = move.piece // to undo any promotions
+    board[move.to] = null
+
+    if (move.flags & BITS.CAPTURE) {
+      board[move.to] = { type: move.captured, color: them }
+    } else if (move.flags & BITS.EP_CAPTURE) {
+      var index
+      if (us === BLACK) {
+        index = move.to - 16
+      } else {
+        index = move.to + 16
+      }
+      board[index] = { type: PAWN, color: them }
+    }
+
+    if (move.flags & (BITS.KSIDE_CASTLE | BITS.QSIDE_CASTLE)) {
+      var castling_to, castling_from
+      if (move.flags & BITS.KSIDE_CASTLE) {
+        castling_to = move.to + 1
+        castling_from = move.to - 1
+      } else if (move.flags & BITS.QSIDE_CASTLE) {
+        castling_to = move.to - 2
+        castling_from = move.to + 1
+      }
+
+      board[castling_to] = board[castling_from]
+      board[castling_from] = null
+    }
+
+    return move
+  }
+
+  /* this function is used to uniquely identify ambiguous moves */
+  function get_disambiguator(move, sloppy) {
+    var moves = generate_moves({ legal: !sloppy })
+
+    var from = move.from
+    var to = move.to
+    var piece = move.piece
+
+    var ambiguities = 0
+    var same_rank = 0
+    var same_file = 0
+
+    for (var i = 0, len = moves.length; i < len; i++) {
+      var ambig_from = moves[i].from
+      var ambig_to = moves[i].to
+      var ambig_piece = moves[i].piece
+
+      /* if a move of the same piece type ends on the same to square, we'll
+       * need to add a disambiguator to the algebraic notation
+       */
+      if (piece === ambig_piece && from !== ambig_from && to === ambig_to) {
+        ambiguities++
+
+        if (rank(from) === rank(ambig_from)) {
+          same_rank++
+        }
+
+        if (file(from) === file(ambig_from)) {
+          same_file++
+        }
+      }
+    }
+
+    if (ambiguities > 0) {
+      /* if there exists a similar moving piece on the same rank and file as
+       * the move in question, use the square as the disambiguator
+       */
+      if (same_rank > 0 && same_file > 0) {
+        return algebraic(from)
+      } else if (same_file > 0) {
+        /* if the moving piece rests on the same file, use the rank symbol as the
+         * disambiguator
+         */
+        return algebraic(from).charAt(1)
+      } else {
+        /* else use the file symbol */
+        return algebraic(from).charAt(0)
+      }
+    }
+
+    return ''
+  }
+
+  function ascii() {
+    var s = '   +------------------------+\n'
+    for (var i = SQUARES.a8; i <= SQUARES.h1; i++) {
+      /* display the rank */
+      if (file(i) === 0) {
+        s += ' ' + '87654321'[rank(i)] + ' |'
+      }
+
+      /* empty piece */
+      if (board[i] == null) {
+        s += ' . '
+      } else {
+        var piece = board[i].type
+        var color = board[i].color
+        var symbol = color === WHITE ? piece.toUpperCase() : piece.toLowerCase()
+        s += ' ' + symbol + ' '
+      }
+
+      if ((i + 1) & 0x88) {
+        s += '|\n'
+        i += 8
+      }
+    }
+    s += '   +------------------------+\n'
+    s += '     a  b  c  d  e  f  g  h\n'
+
+    return s
+  }
+
+  // convert a move from Standard Algebraic Notation (SAN) to 0x88 coordinates
+  function move_from_san(move, sloppy) {
+    // strip off any move decorations: e.g Nf3+?!
+    var clean_move = stripped_san(move)
+
+    // if we're using the sloppy parser run a regex to grab piece, to, and from
+    // this should parse invalid SAN like: Pe2-e4, Rc1c4, Qf3xf7
+    if (sloppy) {
+      var matches = clean_move.match(
+        /([pnbrqkPNBRQK])?([a-h][1-8])x?-?([a-h][1-8])([qrbnQRBN])?/
+      )
+      if (matches) {
+        var piece = matches[1]
+        var from = matches[2]
+        var to = matches[3]
+        var promotion = matches[4]
+      }
+    }
+
+    var moves = generate_moves()
+    for (var i = 0, len = moves.length; i < len; i++) {
+      // try the strict parser first, then the sloppy parser if requested
+      // by the user
+      if (
+        clean_move === stripped_san(move_to_san(moves[i])) ||
+        (sloppy && clean_move === stripped_san(move_to_san(moves[i], true)))
+      ) {
+        return moves[i]
+      } else {
+        if (
+          matches &&
+          (!piece || piece.toLowerCase() == moves[i].piece) &&
+          SQUARES[from] == moves[i].from &&
+          SQUARES[to] == moves[i].to &&
+          (!promotion || promotion.toLowerCase() == moves[i].promotion)
+        ) {
+          return moves[i]
+        }
+      }
+    }
+
+    return null
+  }
+
+  /*****************************************************************************
+   * UTILITY FUNCTIONS
+   ****************************************************************************/
+  function rank(i) {
+    return i >> 4
+  }
+
+  function file(i) {
+    return i & 15
+  }
+
+  function algebraic(i) {
+    var f = file(i),
+      r = rank(i)
+    return 'abcdefgh'.substring(f, f + 1) + '87654321'.substring(r, r + 1)
+  }
+
+  function swap_color(c) {
+    return c === WHITE ? BLACK : WHITE
+  }
+
+  function is_digit(c) {
+    return '0123456789'.indexOf(c) !== -1
+  }
+
+  /* pretty = external move object */
+  function make_pretty(ugly_move) {
+    var move = clone(ugly_move)
+    move.san = move_to_san(move, false)
+    move.to = algebraic(move.to)
+    move.from = algebraic(move.from)
+
+    var flags = ''
+
+    for (var flag in BITS) {
+      if (BITS[flag] & move.flags) {
+        flags += FLAGS[flag]
+      }
+    }
+    move.flags = flags
+
+    return move
+  }
+
+  function clone(obj) {
+    var dupe = obj instanceof Array ? [] : {}
+
+    for (var property in obj) {
+      if (typeof property === 'object') {
+        dupe[property] = clone(obj[property])
+      } else {
+        dupe[property] = obj[property]
+      }
+    }
+
+    return dupe
+  }
+
+  function trim(str) {
+    return str.replace(/^\s+|\s+$/g, '')
+  }
+
+  /*****************************************************************************
+   * DEBUGGING UTILITIES
+   ****************************************************************************/
+  function perft(depth) {
+    var moves = generate_moves({ legal: false })
+    var nodes = 0
+    var color = turn
+
+    for (var i = 0, len = moves.length; i < len; i++) {
+      make_move(moves[i])
+      if (!king_attacked(color)) {
+        if (depth - 1 > 0) {
+          var child_nodes = perft(depth - 1)
+          nodes += child_nodes
+        } else {
+          nodes++
+        }
+      }
+      undo_move()
+    }
+
+    return nodes
+  }
+
+  return {
+    /***************************************************************************
+     * PUBLIC CONSTANTS (is there a better way to do this?)
+     **************************************************************************/
+    WHITE: WHITE,
+    BLACK: BLACK,
+    PAWN: PAWN,
+    KNIGHT: KNIGHT,
+    BISHOP: BISHOP,
+    ROOK: ROOK,
+    QUEEN: QUEEN,
+    KING: KING,
+    SQUARES: (function() {
+      /* from the ECMA-262 spec (section 12.6.4):
+       * "The mechanics of enumerating the properties ... is
+       * implementation dependent"
+       * so: for (var sq in SQUARES) { keys.push(sq); } might not be
+       * ordered correctly
+       */
+      var keys = []
+      for (var i = SQUARES.a8; i <= SQUARES.h1; i++) {
+        if (i & 0x88) {
+          i += 7
+          continue
+        }
+        keys.push(algebraic(i))
+      }
+      return keys
+    })(),
+    FLAGS: FLAGS,
+
+    /***************************************************************************
+     * PUBLIC API
+     **************************************************************************/
+    load: function(fen) {
+      return load(fen)
+    },
+
+    reset: function() {
+      return reset()
+    },
+
+    moves: function(options) {
+      /* The internal representation of a chess move is in 0x88 format, and
+       * not meant to be human-readable.  The code below converts the 0x88
+       * square coordinates to algebraic coordinates.  It also prunes an
+       * unnecessary move keys resulting from a verbose call.
+       */
+
+      var ugly_moves = generate_moves(options)
+      var moves = []
+
+      for (var i = 0, len = ugly_moves.length; i < len; i++) {
+        /* does the user want a full move object (most likely not), or just
+         * SAN
+         */
+        if (
+          typeof options !== 'undefined' &&
+          'verbose' in options &&
+          options.verbose
+        ) {
+          moves.push(make_pretty(ugly_moves[i]))
+        } else {
+          moves.push(move_to_san(ugly_moves[i], false))
+        }
+      }
+
+      return moves
+    },
+
+    in_check: function() {
+      return in_check()
+    },
+
+    in_checkmate: function() {
+      return in_checkmate()
+    },
+
+    in_stalemate: function() {
+      return in_stalemate()
+    },
+
+    in_draw: function() {
+      return (
+        half_moves >= 100 ||
+        in_stalemate() ||
+        insufficient_material() ||
+        in_threefold_repetition()
+      )
+    },
+
+    insufficient_material: function() {
+      return insufficient_material()
+    },
+
+    in_threefold_repetition: function() {
+      return in_threefold_repetition()
+    },
+
+    game_over: function() {
+      return (
+        half_moves >= 100 ||
+        in_checkmate() ||
+        in_stalemate() ||
+        insufficient_material() ||
+        in_threefold_repetition()
+      )
+    },
+
+    validate_fen: function(fen) {
+      return validate_fen(fen)
+    },
+
+    fen: function() {
+      return generate_fen()
+    },
+
+    board: function() {
+      var output = [],
+        row = []
+
+      for (var i = SQUARES.a8; i <= SQUARES.h1; i++) {
+        if (board[i] == null) {
+          row.push(null)
+        } else {
+          row.push({ type: board[i].type, color: board[i].color })
+        }
+        if ((i + 1) & 0x88) {
+          output.push(row)
+          row = []
+          i += 8
+        }
+      }
+
+      return output
+    },
+
+    pgn: function(options) {
+      /* using the specification from http://www.chessclub.com/help/PGN-spec
+       * example for html usage: .pgn({ max_width: 72, newline_char: "<br />" })
+       */
+      var newline =
+        typeof options === 'object' && typeof options.newline_char === 'string'
+          ? options.newline_char
+          : '\n'
+      var max_width =
+        typeof options === 'object' && typeof options.max_width === 'number'
+          ? options.max_width
+          : 0
+      var result = []
+      var header_exists = false
+
+      /* add the PGN header headerrmation */
+      for (var i in header) {
+        /* TODO: order of enumerated properties in header object is not
+         * guaranteed, see ECMA-262 spec (section 12.6.4)
+         */
+        result.push('[' + i + ' "' + header[i] + '"]' + newline)
+        header_exists = true
+      }
+
+      if (header_exists && history.length) {
+        result.push(newline)
+      }
+
+      /* pop all of history onto reversed_history */
+      var reversed_history = []
+      while (history.length > 0) {
+        reversed_history.push(undo_move())
+      }
+
+      var moves = []
+      var move_string = ''
+
+      /* build the list of moves.  a move_string looks like: "3. e3 e6" */
+      while (reversed_history.length > 0) {
+        var move = reversed_history.pop()
+
+        /* if the position started with black to move, start PGN with 1. ... */
+        if (!history.length && move.color === 'b') {
+          move_string = move_number + '. ...'
+        } else if (move.color === 'w') {
+          /* store the previous generated move_string if we have one */
+          if (move_string.length) {
+            moves.push(move_string)
+          }
+          move_string = move_number + '.'
+        }
+
+        move_string = move_string + ' ' + move_to_san(move, false)
+        make_move(move)
+      }
+
+      /* are there any other leftover moves? */
+      if (move_string.length) {
+        moves.push(move_string)
+      }
+
+      /* is there a result? */
+      if (typeof header.Result !== 'undefined') {
+        moves.push(header.Result)
+      }
+
+      /* history should be back to what is was before we started generating PGN,
+       * so join together moves
+       */
+      if (max_width === 0) {
+        return result.join('') + moves.join(' ')
+      }
+
+      /* wrap the PGN output at max_width */
+      var current_width = 0
+      for (var i = 0; i < moves.length; i++) {
+        /* if the current move will push past max_width */
+        if (current_width + moves[i].length > max_width && i !== 0) {
+          /* don't end the line with whitespace */
+          if (result[result.length - 1] === ' ') {
+            result.pop()
+          }
+
+          result.push(newline)
+          current_width = 0
+        } else if (i !== 0) {
+          result.push(' ')
+          current_width++
+        }
+        result.push(moves[i])
+        current_width += moves[i].length
+      }
+
+      return result.join('')
+    },
+
+    load_pgn: function(pgn, options) {
+      // allow the user to specify the sloppy move parser to work around over
+      // disambiguation bugs in Fritz and Chessbase
+      var sloppy =
+        typeof options !== 'undefined' && 'sloppy' in options
+          ? options.sloppy
+          : false
+
+      function mask(str) {
+        return str.replace(/\\/g, '\\')
+      }
+
+      function has_keys(object) {
+        for (var key in object) {
+          return true
+        }
+        return false
+      }
+
+      function parse_pgn_header(header, options) {
+        var newline_char =
+          typeof options === 'object' &&
+          typeof options.newline_char === 'string'
+            ? options.newline_char
+            : '\r?\n'
+        var header_obj = {}
+        var headers = header.split(new RegExp(mask(newline_char)))
+        var key = ''
+        var value = ''
+
+        for (var i = 0; i < headers.length; i++) {
+          key = headers[i].replace(/^\[([A-Z][A-Za-z]*)\s.*\]$/, '$1')
+          value = headers[i].replace(/^\[[A-Za-z]+\s"(.*)"\]$/, '$1')
+          if (trim(key).length > 0) {
+            header_obj[key] = value
+          }
+        }
+
+        return header_obj
+      }
+
+      var newline_char =
+        typeof options === 'object' && typeof options.newline_char === 'string'
+          ? options.newline_char
+          : '\r?\n'
+
+      // RegExp to split header. Takes advantage of the fact that header and movetext
+      // will always have a blank line between them (ie, two newline_char's).
+      // With default newline_char, will equal: /^(\[((?:\r?\n)|.)*\])(?:\r?\n){2}/
+      var header_regex = new RegExp(
+        '^(\\[((?:' +
+          mask(newline_char) +
+          ')|.)*\\])' +
+          '(?:' +
+          mask(newline_char) +
+          '){2}'
+      )
+
+      // If no header given, begin with moves.
+      var header_string = header_regex.test(pgn)
+        ? header_regex.exec(pgn)[1]
+        : ''
+
+      // Put the board in the starting position
+      reset()
+
+      /* parse PGN header */
+      var headers = parse_pgn_header(header_string, options)
+      for (var key in headers) {
+        set_header([key, headers[key]])
+      }
+
+      /* load the starting position indicated by [Setup '1'] and
+       * [FEN position] */
+      if (headers['SetUp'] === '1') {
+        if (!('FEN' in headers && load(headers['FEN'], true))) {
+          // second argument to load: don't clear the headers
+          return false
+        }
+      }
+
+      /* delete header to get the moves */
+      var ms = pgn
+        .replace(header_string, '')
+        .replace(new RegExp(mask(newline_char), 'g'), ' ')
+
+      /* delete comments */
+      ms = ms.replace(/(\{[^}]+\})+?/g, '')
+
+      /* delete recursive annotation variations */
+      var rav_regex = /(\([^\(\)]+\))+?/g
+      while (rav_regex.test(ms)) {
+        ms = ms.replace(rav_regex, '')
+      }
+
+      /* delete move numbers */
+      ms = ms.replace(/\d+\.(\.\.)?/g, '')
+
+      /* delete ... indicating black to move */
+      ms = ms.replace(/\.\.\./g, '')
+
+      /* delete numeric annotation glyphs */
+      ms = ms.replace(/\$\d+/g, '')
+
+      /* trim and get array of moves */
+      var moves = trim(ms).split(new RegExp(/\s+/))
+
+      /* delete empty entries */
+      moves = moves
+        .join(',')
+        .replace(/,,+/g, ',')
+        .split(',')
+      var move = ''
+
+      for (var half_move = 0; half_move < moves.length - 1; half_move++) {
+        move = move_from_san(moves[half_move], sloppy)
+
+        /* move not possible! (don't clear the board to examine to show the
+         * latest valid position)
+         */
+        if (move == null) {
+          return false
+        } else {
+          make_move(move)
+        }
+      }
+
+      /* examine last move */
+      move = moves[moves.length - 1]
+      if (POSSIBLE_RESULTS.indexOf(move) > -1) {
+        if (has_keys(header) && typeof header.Result === 'undefined') {
+          set_header(['Result', move])
+        }
+      } else {
+        move = move_from_san(move, sloppy)
+        if (move == null) {
+          return false
+        } else {
+          make_move(move)
+        }
+      }
+      return true
+    },
+
+    header: function() {
+      return set_header(arguments)
+    },
+
+    ascii: function() {
+      return ascii()
+    },
+
+    turn: function() {
+      return turn
+    },
+
+    move: function(move, options) {
+      /* The move function can be called with in the following parameters:
+       *
+       * .move('Nxb7')      <- where 'move' is a case-sensitive SAN string
+       *
+       * .move({ from: 'h7', <- where the 'move' is a move object (additional
+       *         to :'h8',      fields are ignored)
+       *         promotion: 'q',
+       *      })
+       */
+
+      // allow the user to specify the sloppy move parser to work around over
+      // disambiguation bugs in Fritz and Chessbase
+      var sloppy =
+        typeof options !== 'undefined' && 'sloppy' in options
+          ? options.sloppy
+          : false
+
+      var move_obj = null
+
+      if (typeof move === 'string') {
+        move_obj = move_from_san(move, sloppy)
+      } else if (typeof move === 'object') {
+        var moves = generate_moves()
+
+        /* convert the pretty move object to an ugly move object */
+        for (var i = 0, len = moves.length; i < len; i++) {
+          if (
+            move.from === algebraic(moves[i].from) &&
+            move.to === algebraic(moves[i].to) &&
+            (!('promotion' in moves[i]) ||
+              move.promotion === moves[i].promotion)
+          ) {
+            move_obj = moves[i]
+            break
+          }
+        }
+      }
+
+      /* failed to find move */
+      if (!move_obj) {
+        return null
+      }
+
+      /* need to make a copy of move because we can't generate SAN after the
+       * move is made
+       */
+      var pretty_move = make_pretty(move_obj)
+
+      make_move(move_obj)
+
+      return pretty_move
+    },
+
+    undo: function() {
+      var move = undo_move()
+      return move ? make_pretty(move) : null
+    },
+
+    clear: function() {
+      return clear()
+    },
+
+    put: function(piece, square) {
+      return put(piece, square)
+    },
+
+    get: function(square) {
+      return get(square)
+    },
+
+    remove: function(square) {
+      return remove(square)
+    },
+
+    perft: function(depth) {
+      return perft(depth)
+    },
+
+    square_color: function(square) {
+      if (square in SQUARES) {
+        var sq_0x88 = SQUARES[square]
+        return (rank(sq_0x88) + file(sq_0x88)) % 2 === 0 ? 'light' : 'dark'
+      }
+
+      return null
+    },
+
+    history: function(options) {
+      var reversed_history = []
+      var move_history = []
+      var verbose =
+        typeof options !== 'undefined' &&
+        'verbose' in options &&
+        options.verbose
+
+      while (history.length > 0) {
+        reversed_history.push(undo_move())
+      }
+
+      while (reversed_history.length > 0) {
+        var move = reversed_history.pop()
+        if (verbose) {
+          move_history.push(make_pretty(move))
+        } else {
+          move_history.push(move_to_san(move))
+        }
+        make_move(move)
+      }
+
+      return move_history
+    }
+  }
+}
+
+/* export Chess object if using node or any other CommonJS compatible
+ * environment */
+if (typeof exports !== 'undefined') exports.Chess = Chess
+/* export Chess object for any RequireJS compatible environment */
+if (typeof define !== 'undefined')
+  define(function() {
+    return Chess
+  })
+
+</script><script>
+const P0=[["e4","White takes the centre and opens lines for queen and bishop."],["e5","You claim your share of the centre."],["Nf3","Attacks your e5 pawn."],["Nc6","Defends e5 and develops."],["d4","The Scotch. White opens the centre at once and attacks e5 a second time."]];
+const PB=[...P0,["exd4","Always take. If you leave the tension, White wins space or your e5 pawn becomes a problem."]];
+const PN=[...PB,["Nxd4","The main line. White has a strong-looking knight on d4, so make it your target."],["Bc5","Develops and attacks the knight. Count: your knight and bishop both hit d4, and only the queen defends it. White must react now."]];
+const PE=[...PN,["Be3","The usual reply. It defends the knight, and also sets a trap: the knight can move away and uncover an attack on your bishop."],["Qf6","The key move of this repertoire. It hits d4 a third time and lines up with your bishop against f2."]];
+const PC=[...PN,["Nxc6","White swaps the attacked knight for yours. Don't recapture automatically."],["Qf6","Wait with the recapture. This threatens mate on f2, and the knight on c6 won't run away."]];
+const PG=[...PB,["Bc4","The Scotch Gambit. White leaves the pawn and aims at f7 instead."],["Nf6","Develop and hit e4. It also gets you closer to castling, which is what White's attack fears."]];
+const LINES=[
+{id:"be3",g:"Main lines",t:"5.Be3, the big one",p:PE,m:[["c3","Props up the knight so it can't be pushed around."],["Nge7","The other knight goes to e7 because the queen is on f6. You are ready to castle."],["Bc4","Points at f7."],["Ne5","Attacks the bishop with tempo. Your knight is excellent in the middle."],["Be2","The bishop retreats, so White has moved it twice."],["Qg6","Hits e4 and g2 together. White has to give up something or defend carefully."],["O-O","White offers the e4 pawn for quick play."],["d6","Calm and solid. Taking on e4 is playable but greedy. This opens your last bishop first."]],e:"You are fully in the game. Next: castle, keep the knight on e5, and bring the c8 bishop out."},
+{id:"nxc6",g:"Main lines",t:"5.Nxc6, the swap",p:PC,m:[["Qd2","The best defence of f2, but it blocks White's own bishop."],["dxc6","Now recapture. Taking with the d-pawn opens the way for your c8 bishop."],["Nc3","Normal development."],["Ne7","Heads for g6 and prepares castling."],["Qf4","White wants the queens off."],["Be6","Develop and let White do the trading."],["Qxf6","Queens come off."],["gxf6","Your pawns are a little ugly, but both bishops are active and the endgame is about level."]],e:"Roughly equal. Next: castle long, use the g-file and d-file for your rooks."},
+{id:"nxc6f",g:"Main lines",t:"5.Nxc6 with 6.Qf3",p:PC,m:[["Qf3","Defends f2 and offers a queen trade."],["dxc6","Recapture and open your bishop's diagonal."],["Nc3","Develops and keeps e4 protected."],["Qxf3","Trade when it damages White's pawns."],["gxf3","White has doubled f-pawns now."],["Ne7","Develop. You can castle either side."],["Be3","Offers a bishop trade."],["Bxe3","Fine to trade: White gets no active bishop."],["fxe3","White's pawns are solid in the middle again."],["Be6","Everything is developed. Castle next."]],e:"A simple endgame where you just need sensible moves. Next: castle long and put rooks on d8 and e8."},
+{id:"nb3",g:"Main lines",t:"5.Nb3, the retreat",p:PN,m:[["Nb3","The knight steps back and attacks your bishop."],["Bb6","Keep the bishop on its strong diagonal, still looking at f2."],["Nc3","Development."],["Nf6","Develop and hit e4. No need for ...Qf6 when the d4 knight has gone."],["Bg5","An annoying pin on your knight."],["h6","Ask the bishop what it wants."],["Bh4","It keeps the pin."],["d6","Opens the c8 bishop. You can later break the pin with ...g5."]],e:"A comfortable, natural position. Next: ...Be6, then castle or play ...g5 if the pin bothers you."},
+{id:"c3",g:"Main lines",t:"5.c3, the solid support",p:PN,m:[["c3","It looks safe, but White defends d4 without developing a piece."],["Nf6","Hit the e4 pawn, which the c3 pawn stops a knight from defending."],["Nxc6","White swaps before losing something."],["bxc6","Recapture towards the centre. This supports ...d5."],["Bd3","Defends e4."],["d5","Strike in the centre. You already have the easier game."]],e:"You are slightly better already. Next: castle, then rook to e8 against the white king."},
+{id:"gam-e5",g:"Scotch Gambit",t:"4.Bc4 Nf6 5.e5",p:PG,m:[["e5","The critical try: White kicks your knight."],["d5","Remember this one. Don't move the knight, counterattack the bishop!"],["Bb5","The bishop steps aside and pins your c6 knight."],["Ne4","Now the knight jumps to a great central square."],["Nxd4","White wins the pawn back and attacks c6 twice."],["Bd7","Breaks the pin and defends c6."],["Bxc6","White trades."],["bxc6","Recapture and keep a strong pawn centre."],["O-O","White castles."],["Bc5","Your bishop takes the best diagonal. Two bishops and a strong knight: about equal, easy to play."]],e:"Healthy and active. Next: castle, then ...f6 to break up White's e5 pawn."},
+{id:"gam-oo",g:"Scotch Gambit",t:"4.Bc4 Nf6 5.O-O",p:PG,m:[["O-O","White castles and leaves e4 hanging."],["Nxe4","Take it. You know how to handle the check on the e-file."],["Re1","Pins your knight to your king."],["d5","Defends the knight and attacks the bishop."],["Bxd5","A real trick, not a blunder: your queen gets pulled to d5."],["Qxd5","Take it."],["Nc3","The point: this forks your queen and knight, and your d4 pawn is pinned to the queen."],["Qa5","Step away with the queen. You were a piece ahead, so giving the knight back is fine."],["Nxe4","White has the piece back."],["Be6","Block the e-file. You keep an extra pawn and castle long next."]],e:"White often wins the pawn back with Neg5, which leaves a level game. Next: castle queenside."},
+{id:"gam-ng5",g:"Scotch Gambit",t:"4.Bc4 Nf6 5.Ng5, the f7 raid",p:PG,m:[["Ng5","The attack you will meet often at your level: two pieces hit f7."],["d5","Block the bishop's view of f7."],["exd5","White renews the attack and hits your knight."],["Qe7+","A check that ruins White's plan."],["Kf1","White can't castle any more."],["Ne5","Your knight leaves with an attack on the bishop, and it covers f7."],["Qxd4","Wins the pawn back and attacks your knight."],["Nxc4","Remove the dangerous bishop."],["Qxc4","White recaptures."],["h6","Kick the last attacker."]],e:"White's king is stuck and the attack is over. Next: ...Qc5 to trade queens, then get your bishops out."},
+{id:"goring",g:"Göring Gambit",t:"4.c3 d5!",p:PB,m:[["c3","The Göring Gambit. White wants you to grab pawns while they attack."],["d5","Decline with a counterpunch. You avoid all the sharp lines."],["exd5","White takes."],["Qxd5","Your queen is safe here: no knight can reach c3 while the pawn sits there."],["cxd4","White gets a centre pawn, but it stands alone and needs defending."],["Bb4+","Check, develop, and pin whatever blocks."],["Nc3","Attacks your queen, but the knight is pinned and can't take it."],["Bg4","Pins the other knight, the main defender of d4."],["Be2","Breaks the pin."],["Bxf3","Remove the defender of d4."],["Bxf3","White hits your queen."],["Qc4","The star move. Your queen is safe, attacks d4, and stops White from castling."]],e:"White's king is stuck in the centre and d4 is weak. Next: ...Nge7 or castle long to hit d4 again."},
+{id:"p-nc3",g:"Punish it",t:"5.Nc3?? forgets the knight",p:PN,m:[["Nc3","A natural developing move, and a blunder. Count attackers and defenders of d4."],["Bxd4","Two attackers, one defender: you win a knight for free."],["Bc4","White plays on."],["Nf6","You are a piece up. Just develop."],["O-O","White castles."],["d6","Open your c8 bishop, cover e5, and castle next."]],e:"A clean extra piece. Trade pieces, not pawns, and you should win."},
+{id:"p-bc4",g:"Punish it",t:"5.Bc4?? forgets it too",p:PN,m:[["Bc4","White eyes f7 but leaves d4 defended only once."],["Bxd4","Same count, same result: a free knight."],["O-O","White castles and hopes for an attack."],["Nf6","Develop and stay calm."],["c3","Kicks your bishop."],["Bb6","Keep the bishop, keep the extra piece."]],e:"You are a whole piece up. Castle and trade."},
+{id:"p-mate",g:"Punish it",t:"5.Nxc6 Qf6 and mate",p:PC,m:[["Nxa7","White grabs a pawn and misses the threat."],["Qxf2#","Checkmate. The bishop on c5 protects your queen."]],e:"Move 6 checkmate. This is why you wait before recapturing on c6."},
+{id:"p-nb5",g:"Punish it",t:"5.Be3 Qf6 6.Nb5",p:PE,m:[["Nb5","White threatens a fork on c7. Looks scary, isn't."],["Bxe3","Take the bishop first."],["fxe3","White recaptures, and the king is open."],["Qh4+","Check on the weakened diagonal."],["g3","Blocks."],["Qxe4","Wins a pawn and attacks the rook on h1."],["Nxc7+","White has the fork."],["Kd8","Attack the knight with your king."],["Nxa8","White takes a rook."],["Qxh1","So do you. White's knight is stuck in the corner, yours are ready to come out."]],e:"You are better: the a8 knight will struggle to escape. Next: ...Nf6 and ...b6."},
+{id:"p-be3x",g:"Punish it",t:"5.Be3 Qf6 6.Nxc6",p:PE,m:[["Nxc6","White takes your knight and uncovers an attack on your bishop."],["Bxe3","Take a piece back. If White moves the knight away, f2 falls."],["fxe3","White recaptures."],["Qh4+","Check first."],["g3","Blocks."],["Qxe4","Double attack: the rook on h1 and the knight on c6."]],e:"White's best is Qd4, giving up the rook to hit g7. You still stand better."},
+{id:"p-nf5",g:"Punish it",t:"5.Nf5 hits g7",p:PN,m:[["Nf5","The knight attacks g7, but it has moved three times already."],["d5","Open your c8 bishop onto the knight. Your development matters more than g7."],["Nxg7+","White grabs the pawn with check."],["Kf8","Now the knight is in trouble."],["Nh5","It runs."],["Qh4","Threatens mate on f2 and attacks the knight."],["Ng3","Covers f2 for now by blocking your queen."],["Nf6","Bring more pieces. White has moved one knight six times."]],e:"You lead in development by a mile. Next: ...Be6 and ...Rd8, keeping the pressure on."},
+{id:"p-e5",g:"Punish it",t:"4.e5, the hasty push",p:PB,m:[["e5","White pushes instead of taking back."],["d6","Challenge the pawn at once."],["exd6","White takes."],["Bxd6","Recapture and develop. You are simply a pawn up for now."],["Nxd4","It looks natural to take back, but it runs into a tactic."],["Bb4+","A discovered attack: the bishop checks and uncovers your queen against d4. White can't deal with both."],["c3","White blocks and attacks your bishop."],["Qxd4","Ignore the bishop and take the knight. Your queen now faces White's."],["cxb4","White takes your bishop."],["Qxd1+","Trade queens. Taking on b4 at once would lose your queen."],["Kxd1","White's king has to take and can't castle any more."],["Bf5","Develop and cover c2. The b4 pawn is loose too."]],e:"Material is level, but White's king is stuck, b4 hangs and you are ahead in development. Next: ...Nxb4 or castle long."},
+{id:"w-bc5",g:"Playing White",s:"w",t:"Against 4...Bc5",p:[...PB,["Nxd4","Take back with a central knight."],["Bc5","Black attacks your knight twice."]],m:[["Be3","Defend it, and threaten to uncover an attack on the bishop."],["Qf6","Black adds a third attacker."],["c3","A third defender."],["Nge7","Black develops."],["Bc4","Your bishop looks at f7."],["Ne5","Black hits it."],["Be2","Step back. The bishop is safe here and covers g4."],["Qg6","Attacks e4 and g2."],["O-O","Castle and don't panic. If Black takes e4, you get fast development against the queen."]],e:"A small edge for you. Next: f3 to hold e4, then Nd2."},
+{id:"w-nf6",g:"Playing White",s:"w",t:"Against 4...Nf6",p:[...PB,["Nxd4","Take back with a central knight."],["Nf6","Black attacks e4."]],m:[["Nc3","Defend e4 and develop."],["Bb4","Pins your knight, so e4 is hanging again."],["Nxc6","Swap first."],["bxc6","Black recaptures."],["Bd3","Protect e4 and get ready to castle."],["d5","Black strikes in the centre."],["exd5","Take."],["cxd5","Black recaptures."],["O-O","King safe, position level and easy."],["O-O","Black castles too."],["Bg5","Pin the knight that guards d5."]],e:"Equal and simple. Next: Qf3 to increase the pressure on f6."},
+{id:"w-qh4",g:"Playing White",s:"w",t:"Against 4...Qh4",p:[...PB,["Nxd4","Take back with a central knight."],["Qh4","The early queen sortie. Black wants your e4 pawn."]],m:[["Nc3","Defend and develop."],["Bb4","Pins the defender of e4."],["Be2","Let the pawn go. You will gain time against the queen."],["Qxe4","Black is greedy."],["Nb5","Threatens a fork on c7."],["Bxc3+","Black trades with check."],["bxc3","Recapture."],["Kd8","The main way to cover c7. Black can't castle now."],["O-O","You are far ahead in development and Black's king is stuck."]],e:"A pawn down, but clearly better. Next: rook to e1 and hunt the queen."},
+{id:"w-nxd4",g:"Playing White",s:"w",t:"Against 4...Nxd4",p:[...PB,["Nxd4","Take back with a central knight."],["Nxd4","A very common choice at club level."]],m:[["Qxd4","Your queen is great here, since Black has just traded off the knight that would chase it."],["d6","Black opens a bishop."],["Nc3","Develop."],["Nf6","Black develops."],["Bf4","Bishop out, clearing the way to castle long."],["Be7","Black prepares to castle."],["O-O-O","Rook on the d-file, king tucked away."]],e:"You have more space and easier moves. Next: f3 and g4 to attack the king."},
+{id:"w-d6",g:"Playing White",s:"w",t:"Against 3...d6",p:P0,m:[["d6","Black holds e5 instead of taking."],["d5","Gain space and kick the knight."],["Nce7","The knight goes back and blocks its own bishop."],["c4","Support the d5 pawn."],["Ng6","Black untangles."],["Nc3","Develop."],["Be7","Black prepares to castle."],["Bd3","Protect e4 and castle next."]],e:"A pleasant space advantage. Next: castle, Be3, and push on the queenside."}
+].map(l=>({s:"b",...l,m:[...l.p,...l.m],p:0}));
+if(typeof module!=='undefined')module.exports=LINES;
+
+</script><script>
+// Engine verdicts: position -> {move:[score for the side to move, best reply]}
+const GRADES={
+"r1bqkbnr/pppp1ppp/2n5/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R b KQkq":{"e5d4":[-31,"Nxd4"],"d7d6":[-61,"Nc3"],"c6d4":[-67,"Nxd4"],"d7d5":[-86,"Nxe5"],"g8f6":[-93,"d5"],"f8d6":[-96,"dxe5"],"d8e7":[-108,"Nc3"],"d8f6":[-121,"d5"],"f7f5":[-132,"exf5"],"f7f6":[-147,"dxe5"],"f8b4":[-141,"c3"],"h7h5":[-175,"Nxe5"],"a7a6":[-175,"d5"],"g7g6":[-181,"dxe5"],"b7b6":[-181,"dxe5"],"f8e7":[-182,"d5"],"a7a5":[-183,"d5"],"h7h6":[-191,"d5"],"g8e7":[-224,"d5"],"c6e7":[-233,"dxe5"],"g8h6":[-235,"d5"],"a8b8":[-237,"d5"],"c6a5":[-244,"dxe5"],"c6b4":[-250,"Nxe5"],"b7b5":[-250,"d5"],"c6b8":[-260,"Nxe5"],"g7g5":[-271,"Bxg5"],"e8e7":[-281,"d5"],"f8c5":[-571,"dxc5"],"f8a3":[-581,"Nxa3"],"d8h4":[-714,"Nxh4"],"d8g5":[-752,"Bxg5"]},
+"r1bqkbnr/pppp1ppp/2n5/8/3NP3/8/PPP2PPP/RNBQKB1R b KQkq":{"f8c5":[-14,"Nb3"],"f8b4":[-18,"c3"],"g8f6":[-27,"Nxc6"],"d8f6":[-49,"Nb3"],"d7d5":[-50,"Nxc6"],"f8e7":[-59,""],"d7d6":[-60,"Nc3"],"c6d4":[-65,"Qxd4"],"b7b6":[-73,"Nc3"],"a7a6":[-75,"Nc3"],"h7h6":[-75,"Nxc6"],"d8h4":[-83,"Nc3"],"a8b8":[-84,"Bc4"],"f8d6":[-87,"Nc3"],"g7g6":[-88,"Be3"],"a7a5":[-94,"Nb5"],"c6e5":[-106,"Nc3"],"g8h6":[-111,"Be2"],"h7h5":[-116,"Nc3"],"g8e7":[-122,"Nc3"],"d8e7":[-138,"Nc3"],"f7f5":[-143,"Nxf5"],"c6b8":[-149,"Nc3"],"c6e7":[-150,"Nc3"],"c6b4":[-150,"Nc3"],"f7f6":[-151,"Be3"],"c6a5":[-157,"Nc3"],"g7g5":[-165,"Be3"],"b7b5":[-195,"Bxb5"],"e8e7":[-211,"Bg5+"],"f8a3":[-540,"Nxa3"],"d8g5":[-815,"Bxg5"]},
+"r1bqk1nr/pppp1ppp/2n5/2b5/3NP3/4B3/PPP2PPP/RN1QKB1R b KQkq":{"d8f6":[-18,"c3"],"c6d4":[-39,"Bxd4"],"c5d4":[-40,"Bxd4"],"c5b6":[-68,"Nc3"],"d8e7":[-65,"Nf5"],"c5b4":[-90,"c3"],"c5e7":[-103,"Nc3"],"c6e7":[-108,"Nc3"],"c6e5":[-142,"Nf5"],"d8h4":[-146,"Nc3"],"c5d6":[-150,"Nc3"],"c5f8":[-153,"Nc3"],"c6b8":[-154,"Nf5"],"c6a5":[-164,"Nf5"],"d7d6":[-203,"Nxc6"],"b7b6":[-216,"Nxc6"],"c6b4":[-225,"a3"],"d7d5":[-384,"Nxc6"],"g8h6":[-466,"Nxc6"],"g8f6":[-470,"Nxc6"],"a8b8":[-508,"Nxc6"],"f7f5":[-511,"Nxc6"],"a7a5":[-514,"Nxc6"],"h7h6":[-516,"Nxc6"],"g8e7":[-518,"Nxc6"],"h7h5":[-519,"Nxc6"],"a7a6":[-524,"Nxc6"],"g7g6":[-544,"Nxc6"],"b7b5":[-556,"Nxc6"],"c5a3":[-603,"Nxa3"],"e8f8":[-622,"Nxc6"],"e8e7":[-625,"Nxc6+"],"g7g5":[-642,"Nxc6"],"d8g5":[-643,"Bxg5"],"f7f6":[-646,"Qh5+"]},
+"r1b1k1nr/pppp1ppp/2n2q2/2b5/3NP3/2P1B3/PP3PPP/RN1QKB1R b KQkq":{"d7d6":[-13,"a4"],"g8e7":[-25,"g3"],"f6g6":[-32,"f3"],"c5b6":[-49,"g3"],"b7b6":[-50,"Be2"],"a7a6":[-53,"g3"],"a7a5":[-55,"Bc4"],"d7d5":[-61,"exd5"],"h7h5":[-62,"Bb5"],"h7h6":[-67,"Be2"],"f6h4":[-69,"Nd2"],"f6e5":[-71,"Nd2"],"g8h6":[-81,"h3"],"c6d4":[-81,"cxd4"],"a8b8":[-89,"Be2"],"g7g5":[-94,"Be2"],"f6e7":[-106,"Nd2"],"f6d6":[-106,"g3"],"c6d8":[-107,"Bc4"],"e8f8":[-114,"Be2"],"c5e7":[-120,"Nd2"],"c5d6":[-126,"Nf5"],"c6e7":[-126,"Bd3"],"c6e5":[-127,"f4"],"g7g6":[-128,"Bc4"],"c6b8":[-131,"Bd3"],"c5f8":[-160,"Be2"],"b7b5":[-173,"Bxb5"],"e8d8":[-175,"Be2"],"c5d4":[-177,"cxd4"],"c6b4":[-450,"cxb4"],"c6a5":[-470,"b4"],"e8e7":[-476,"Nf5+"],"f6d8":[-517,"Nxc6"],"f6d4":[-602,"cxd4"],"c5b4":[-606,"cxb4"],"c5a3":[-647,"Nxa3"],"f6h6":[-651,"Bxh6"],"f6f2":[-657,"Bxf2"],"f6g5":[-741,"Bxg5"],"f6e6":[-742,"Nxe6"],"f6f5":[-758,"Nxf5"],"f6f4":[-770,"Bxf4"],"f6f3":[-783,"Qxf3"]},
+"r1b1k2r/ppppnppp/2n2q2/2b5/2BNP3/2P1B3/PP3PPP/RN1QK2R b KQkq":{"c6e5":[-16,"Be2"],"d7d5":[-21,"Bxd5"],"b7b6":[-24,"b4"],"e8g8":[-26,"O-O"],"d7d6":[-27,"O-O"],"c5b6":[-28,"O-O"],"a7a6":[-30,"O-O"],"h7h5":[-45,"b4"],"a8b8":[-47,"O-O"],"c6d4":[-51,"cxd4"],"b7b5":[-54,"Bxb5"],"a7a5":[-55,"O-O"],"h7h6":[-57,"O-O"],"c6a5":[-59,"Bd3"],"f6e5":[-74,"O-O"],"e7g6":[-92,"f4"],"g7g5":[-96,"Qd2"],"c6d8":[-100,"O-O"],"c6b8":[-102,"O-O"],"f6g6":[-107,"Nxc6"],"c5d6":[-112,"O-O"],"c5d4":[-115,"cxd4"],"f6d6":[-122,""],"g7g6":[-142,"O-O"],"f6h4":[-143,"Nf3"],"e8f8":[-135,"O-O"],"h8g8":[-137,"O-O"],"e7g8":[-153,"O-O"],"h8f8":[-155,"b4"],"e8d8":[-170,"O-O"],"c6b4":[-449,"cxb4"],"e7f5":[-457,"exf5"],"c5b4":[-516,"cxb4"],"e7d5":[-540,"exd5"],"c5a3":[-600,"Nxa3"],"f6h6":[-657,"Bxh6"],"f6d4":[-664,"cxd4"],"f6f2":[-692,"Bxf2"],"f6f3":[-726,"gxf3"],"f6e6":[-738,"Bxe6"],"f6f5":[-739,"Nxf5"],"f6f4":[-765,"Bxf4"],"f6g5":[-783,"Bxg5"]},
+"r1b1k2r/ppppnppp/5q2/2b1n3/3NP3/2P1B3/PP2BPPP/RN1QK2R b KQkq":{"f6g6":[-16,"O-O"],"d7d5":[-24,"O-O"],"h7h5":[-41,"Nd2"],"d7d6":[-47,"Nd2"],"c5b6":[-43,"O-O"],"e8g8":[-53,"f4"],"e5c6":[-70,"O-O"],"e5g6":[-74,"O-O"],"e7g6":[-78,"g3"],"f6h4":[-87,"O-O"],"g7g5":[-91,"h4"],"a7a6":[-94,"f4"],"b7b5":[-96,"O-O"],"a7a5":[-99,"O-O"],"a8b8":[-104,"O-O"],"h7h6":[-109,"O-O"],"e7c6":[-117,"h4"],"f6d6":[-134,"f4"],"h8g8":[-138,"b4"],"e8f8":[-141,"b4"],"b7b6":[-146,"b4"],"g7g6":[-147,"O-O"],"c7c6":[-153,"f4"],"c5d4":[-155,"cxd4"],"f6b6":[-161,"b4"],"e7g8":[-184,"O-O"],"h8f8":[-194,"O-O"],"e8d8":[-217,"O-O"],"c5d6":[-328,"f4"],"e5c4":[-490,"Bxc4"],"c5b4":[-491,"cxb4"],"e5g4":[-517,"Bxg4"],"c5a3":[-539,"Nxa3"],"e7d5":[-550,"exd5"],"e7f5":[-557,"exf5"],"e5d3":[-565,"Bxd3"],"e5f3":[-599,"Bxf3"],"f6a6":[-637,"Bxa6"],"f6h6":[-661,"Bxh6"],"f6f2":[-682,"Bxf2"],"f6c6":[-700,"Nxc6"],"f6e6":[-752,"Nxe6"],"f6f3":[-757,"gxf3"],"f6f5":[-758,"exf5"],"f6f4":[-765,"Bxf4"],"f6g5":[-770,"Bxg5"]},
+"r1b1k2r/ppppnppp/6q1/2b1n3/3NP3/2P1B3/PP2BPPP/RN1Q1RK1 b kq":{"d7d6":[-24,"Re1"],"d7d5":[-35,"Bh5"],"h7h5":[-53,"Nd2"],"e8g8":[-67,"Nd2"],"c5b6":[-91,"Nd2"],"g6e4":[-106,"Nd2"],"a7a6":[-127,"Nd2"],"h7h6":[-150,"Nd2"],"a8b8":[-152,"Bh5"],"b7b6":[-164,"Nd2"],"e7c6":[-176,"Bh5"],"e5c6":[-183,"Bh5"],"b7b5":[-192,"Bh5"],"e8d8":[-194,"Nd2"],"h8f8":[-196,"Kh1"],"c7c6":[-210,"Bh5"],"g6b6":[-221,"b4"],"a7a5":[-224,"Nb5"],"e7g8":[-230,"Bh5"],"h8g8":[-230,"Bh5"],"c5d6":[-236,"Nb5"],"e8f8":[-251,"f4"],"c5d4":[-329,"cxd4"],"g6d6":[-362,"Nb5"],"g6f6":[-417,"Nb5"],"e5c4":[-528,"Bxc4"],"c5b4":[-551,"Bh5"],"e7d5":[-565,"exd5"],"f7f6":[-566,"Bh5"],"f7f5":[-574,"Bh5"],"e5g4":[-591,"Bxg4"],"e5f3":[-595,"Bxf3"],"c5a3":[-596,"Nxa3"],"e5d3":[-596,"Bxd3"],"e7f5":[-632,"exf5"],"g6a6":[-701,"Bxa6"],"g6h6":[-716,"Bxh6"],"g6g2":[-722,"Kxg2"],"g6c6":[-757,"Nxc6"],"g6g4":[-757,"Bxg4"],"g6f5":[-779,"Nxf5"],"g6g3":[-779,"hxg3"],"g6e6":[-780,"Nxe6"],"g6h5":[-780,"Bxh5"],"g6g5":[-796,"Bxg5"]},
+"r1bqk1nr/pppp1ppp/2N5/2b5/4P3/8/PPP2PPP/RNBQKB1R b KQkq":{"d8f6":[-24,"Qf3"],"b7c6":[-27,"Qf3"],"d7c6":[-51,"Qxd8+"],"d8h4":[-365,"Nd4"],"c5f2":[-456,"Kxf2"],"d8e7":[-742,"Nxe7"],"d8g5":[-761,"Bxg5"],"g8f6":[-761,"Nxd8"],"c5b4":[-774,"Nxb4"],"d7d6":[-776,"Nxd8"],"c5e3":[-794,"Nxd8"],"c5e7":[-798,"Nxd8"],"f7f6":[-802,"Nxd8"],"g8e7":[-821,"Nxd8"],"a7a5":[-821,"Nxd8"],"c5d6":[-823,"Nxd8"],"f7f5":[-825,"Nxd8"],"c5f8":[-825,"Nxd8"],"h7h5":[-839,"Nxd8"],"g8h6":[-847,"Nxd8"],"a8b8":[-853,"Nxd8"],"h7h6":[-857,"Nxd8"],"d7d5":[-857,"Nxd8"],"a7a6":[-866,"Nxd8"],"c5b6":[-866,"Nxd8"],"b7b6":[-879,"Nxd8"],"g7g5":[-916,"Nxd8"],"g7g6":[-925,"Nxd8"],"b7b5":[-929,"Nxd8"],"c5a3":[-957,"Nxd8"],"c5d4":[-993,"Nxd8"],"e8f8":[-1056,"Nxd8"]},
+"r1b1k1nr/pppp1ppp/2N2q2/2b5/4P3/8/PPPQ1PPP/RNB1KB1R b KQkq":{"d7c6":[18,"Bd3"],"f6c6":[-23,"Bd3"],"b7c6":[-36,"Nc3"],"a7a5":[-331,"Nxa5"],"f6g6":[-352,"Nd4"],"d7d5":[-382,"Nb4"],"f6h4":[-388,"Nd4"],"f6e6":[-388,"Nd4"],"g8h6":[-429,"Nb4"],"b7b5":[-459,"Nb4"],"b7b6":[-466,"Nb4"],"c5b6":[-447,"Nb4"],"f6h6":[-470,"Na5"],"h7h5":[-471,"Nb4"],"h7h6":[-471,"Nb4"],"c5f2":[-479,"Qxf2"],"d7d6":[-482,"Nb4"],"g8e7":[-488,"Nxe7"],"f6f2":[-489,"Qxf2"],"e8f8":[-491,"Nb4"],"a7a6":[-498,"Nb4"],"g7g6":[-503,"Nb4"],"c5d6":[-510,"Nb4"],"g7g5":[-527,"Nb4"],"f6d6":[-535,"Qxd6"],"c5f8":[-558,"Nd4"],"c5a3":[-574,"Nxa3"],"c5e7":[-583,"Nxe7"],"a8b8":[-598,"Nxb8"],"c5e3":[-630,"Qxe3"],"f6e7":[-760,"Nxe7"],"f6f5":[-763,"exf5"],"f6f4":[-795,"Qxf4"],"f6f3":[-807,"gxf3"],"c5d4":[-817,"Nxd4"],"c5b4":[-818,"Nxb4"],"f6b2":[-888,"Bxb2"],"f6d8":[-902,"Nxd8"],"f6e5":[-952,"Nxe5"],"f6d4":[-1016,"Nxd4"],"f6c3":[-1030,"Qxc3"],"f6g5":[-1042,"Qxg5"]},
+"r1b1k1nr/ppp2ppp/2p2q2/2b5/4P3/2N5/PPPQ1PPP/R1B1KB1R b KQkq":{"g8e7":[-5,"Qf4"],"c8e6":[-16,"Bd3"],"f6e7":[-19,"Qg5"],"c5d4":[-20,"Bd3"],"a7a6":[-20,"Bd3"],"g8h6":[-21,"h3"],"c8d7":[-23,"Bd3"],"f6g6":[-25,"Qf4"],"h7h5":[-28,"Bd3"],"f6e5":[-29,"Qf4"],"c8g4":[-30,"Bd3"],"a7a5":[-34,"Bd3"],"f6h4":[-36,"Qf4"],"h7h6":[-37,"Na4"],"b7b6":[-42,"Bd3"],"f6d6":[-50,"Qg5"],"b7b5":[-60,"Bd3"],"c5b6":[-64,"Bd3"],"c5d6":[-66,"Bd3"],"a8b8":[-71,""],"f6h6":[-73,"Qe2"],"g7g6":[-77,"Bd3"],"c5b4":[-79,"a3"],"f6d8":[-75,"Qxd8+"],"f6d4":[-82,"Qxd4"],"f6e6":[-83,"Qg5"],"c5e7":[-88,"Bd3"],"e8f8":[-91,"Bd3"],"c5f8":[-104,"Qe3"],"e8e7":[-117,"Na4"],"g7g5":[-121,"Na4"],"c8h3":[-404,"gxh3"],"c8f5":[-449,"exf5"],"c5f2":[-495,"Qxf2"],"f6f2":[-501,"Qxf2"],"c5a3":[-545,"bxa3"],"f6c3":[-625,"Qxc3"],"c5e3":[-657,"Qxe3"],"f6f5":[-705,"exf5"],"f6f3":[-761,"gxf3"],"f6g5":[-761,"Qxg5"],"f6f4":[-790,"Qxf4"]},
+"r1b1k2r/ppp1nppp/2p2q2/2b5/4PQ2/2N5/PPP2PPP/R1B1KB1R b KQkq":{"c8e6":[0,"Qxf6"],"e7g6":[-20,"Qxf6"],"f6f4":[-22,"Bxf4"],"c8d7":[-24,"Qxf6"],"f6d6":[-33,"Qg3"],"h7h5":[-39,"Qxf6"],"e7g8":[-46,"f3"],"h8g8":[-48,"Be3"],"c5d6":[-48,"Qxf6"],"f6e6":[-49,"Be3"],"h7h6":[-50,"Qxf6"],"e8g8":[-54,"Qxf6"],"c5b6":[-58,"Qxf6"],"a7a5":[-61,"Qxf6"],"f6d4":[-62,"Be3"],"c5b4":[-65,"Qxf6"],"b7b5":[-69,"Qxf6"],"a7a6":[-70,"Qxf6"],"h8f8":[-71,"Qxf6"],"a8b8":[-73,"Qxf6"],"b7b6":[-76,"Qxf6"],"c5d4":[-76,"Qxf6"],"f6g6":[-85,"Qxc7"],"e8d7":[-87,"Qxf6"],"e8d8":[-90,"Qxf6"],"e8f8":[-187,"Qxf6"],"f6h6":[-201,"Qxh6"],"c8g4":[-295,"Qxg4"],"c8f5":[-331,"exf5"],"e7f5":[-380,"exf5"],"e7d5":[-437,"exd5"],"c8h3":[-464,"Qxf6"],"c5f2":[-472,"Qxf2"],"f6c3":[-522,"bxc3"],"c5a3":[-561,"Qxf6"],"c5e3":[-619,"Qxe3"],"f6f5":[-662,"exf5"],"f6h4":[-705,"Qxh4"],"f6g5":[-742,"Qxg5"],"f6e5":[-775,"Qxe5"],"g7g5":[-783,"Qxf6"],"g7g6":[-825,"Qxf6"]},
+"r3k2r/ppp1nppp/2p1bQ2/2b5/4P3/2N5/PPP2PPP/R1B1KB1R b KQkq":{"g7f6":[0,"Na4"],"e8g8":[-691,"Qf4"],"e7g6":[-697,"Qxg7"],"e7f5":[-709,"exf5"],"e8c8":[-715,"Qg5"],"h8g8":[-720,"Qg5"],"c5b6":[-724,"Qxg7"],"a7a6":[-729,"Qxg7"],"c5d6":[-732,"Qxg7"],"h8f8":[-733,"Qe5"],"h7h6":[-734,"Qe5"],"e8f8":[-736,"Qf4"],"b7b6":[-743,"Qxg7"],"h7h5":[-747,"Qxg7"],"c5b4":[-744,"Qxg7"],"a7a5":[-746,"Qxg7"],"b7b5":[-760,"Qxg7"],"a8d8":[-761,"Qxg7"],"e6d7":[-776,"Qe5"],"a8b8":[-779,"Qe5"],"e6c8":[-782,"Qxg7"],"e8d7":[-783,"Qxg7"],"c5a3":[-797,"Qxg7"],"c5e3":[-798,"Qxg7"],"e6f5":[-800,"Qe5"],"a8c8":[-802,"Qxg7"],"e6d5":[-803,"Qe5"],"e8d8":[-830,"Qxg7"],"e7c8":[-852,"Qxg7"],"e6a2":[-852,"Qg5"],"e6c4":[-866,"Qg5"],"e6h3":[-868,"Qg5"],"e7d5":[-888,"Qxg7"],"e6g4":[-893,"Qg5"],"e6b3":[-911,"Qg5"],"c5f2":[-925,"Qxf2"],"c5d4":[-989,"Qxd4"],"e7g8":[-996,"Qxg7"],"g7g6":[-1245,"Qxh8+"],"g7g5":[-1299,"Qxh8+"]},
+"r1b1k1nr/pppp1ppp/2N2q2/2b5/4P3/5Q2/PPP2PPP/RNB1KB1R b KQkq":{"b7c6":[-19,"Qg3"],"d7c6":[-28,"Nc3"],"f6f3":[-30,"gxf3"],"f6c6":[-76,"Nc3"],"a7a5":[-213,"Qxf6"],"d7d5":[-322,"Qxf6"],"d7d6":[-380,"Na5"],"a7a6":[-387,"Qxf6"],"f6e6":[-400,"Na5"],"b7b6":[-401,"Qxf6"],"h7h5":[-422,"Qxf6"],"b7b5":[-440,"Qxf6"],"h7h6":[-440,"Qxf6"],"c5d6":[-448,"Qxf6"],"e8f8":[-456,"Na5"],"g7g5":[-463,"Qxf6"],"g7g6":[-477,"Na5"],"c5f8":[-483,"Qxf6"],"f6h4":[-485,"Ne5"],"f6d6":[-490,"Na5"],"c5f2":[-498,"Qxf2"],"c5b6":[-503,"Nb4"],"g8h6":[-540,"Qxf6"],"g8e7":[-557,"Qxf6"],"c5e7":[-585,"Nxe7"],"f6g6":[-603,"Ne5"],"a8b8":[-606,"Nxb8"],"c5e3":[-608,"Qxe3"],"c5d4":[-632,"Nxd4"],"c5a3":[-672,"Qxa3"],"f6h6":[-692,"Bxh6"],"c5b4":[-729,"Nxb4"],"f6d4":[-779,"Nxd4"],"f6e7":[-780,"Nxe7"],"f6f4":[-811,"Bxf4"],"f6g5":[-826,"Bxg5"],"f6d8":[-920,"Nxd8"],"f6b2":[-939,"Bxb2"],"f6f5":[-988,"Qxf5"],"f6e5":[-1013,"Nxe5"],"f6c3":[-1053,"Qxc3"]},
+"r1b1k1nr/ppp2ppp/2p2q2/2b5/4P3/2N2Q2/PPP2PPP/R1B1KB1R b KQkq":{"c8e6":[-35,"Be3"],"a7a5":[-41,"Qg3"],"h7h5":[-42,"Be3"],"h7h6":[-43,"Be3"],"f6e7":[-43,"Be3"],"f6f3":[-44,"gxf3"],"c5d6":[-45,"Qe3"],"a7a6":[-49,"Bf4"],"g7g6":[-49,"Qxf6"],"c5d4":[-52,"Qxf6"],"c8d7":[-52,"Be3"],"c5b6":[-63,"Qg3"],"g8e7":[-71,"Qxf6"],"f6e6":[-72,"Bf4"],"f6h4":[-75,"Be3"],"f6g6":[-77,"Be3"],"c5b4":[-80,"Qg3"],"a8b8":[-85,"Qg3"],"f6d8":[-87,"Be3"],"f6e5":[-90,"Bf4"],"f6d6":[-90,"Bf4"],"b7b6":[-100,"Bf4"],"b7b5":[-105,"Bf4"],"c5e7":[-130,"Qg3"],"c5f8":[-132,"Qg3"],"e8f8":[-148,"Qg3"],"e8e7":[-161,"Qg3"],"f6d4":[-164,"Be3"],"e8d8":[-165,"Bf4"],"e8d7":[-173,"Bf4"],"g7g5":[-221,"Qxf6"],"c8g4":[-300,"Qxg4"],"c8h3":[-453,"Qxf6"],"c8f5":[-489,"Qxf5"],"c5f2":[-496,"Qxf2"],"g8h6":[-536,"Qxf6"],"c5a3":[-546,"bxa3"],"f6h6":[-596,"Bxh6"],"f6c3":[-626,"Qxc3"],"c5e3":[-637,"Qxe3"],"f6g5":[-756,"Bxg5"],"f6f5":[-757,"exf5"],"f6f4":[-792,"Qxf4"]},
+"r1b1k1nr/ppp2ppp/2p5/2b5/4P3/2N2P2/PPP2P1P/R1B1KB1R b KQkq":{"g8f6":[-41,"Ne2"],"a7a5":[-42,"h4"],"g7g6":[-49,"Bf4"],"c8e6":[-51,"Ne2"],"c8d7":[-54,"Be3"],"a7a6":[-65,"h4"],"c5d6":[-67,"h4"],"h7h6":[-69,"h4"],"f7f6":[-69,"h4"],"f7f5":[-73,"Rg1"],"g8e7":[-74,"Be3"],"c5e7":[-74,"h4"],"b7b6":[-75,"h4"],"c5b4":[-77,"a3"],"h7h5":[-78,"Rg1"],"c5b6":[-81,"h4"],"c5f8":[-85,"h4"],"c5d4":[-87,"Bf4"],"a8b8":[-91,"h4"],"e8e7":[-92,"h4"],"e8d8":[-99,"h4"],"e8f8":[-103,"h4"],"g8h6":[-113,"Rg1"],"b7b5":[-122,"a4"],"e8d7":[-147,"Bf4"],"g7g5":[-250,"Bxg5"],"c8f5":[-480,"exf5"],"c8h3":[-512,"Bxh3"],"c8g4":[-521,"fxg4"],"c5f2":[-549,"Kxf2"],"c5a3":[-561,"bxa3"],"c5e3":[-622,"Bxe3"]},
+"r1b1k2r/ppp1nppp/2p5/2b5/4P3/2N1BP2/PPP2P1P/R3KB1R b KQkq":{"c5d6":[-64,"h4"],"c5e3":[-73,"fxe3"],"c5b6":[-78,"a4"],"c5b4":[-95,"a3"],"b7b6":[-230,"Bxc5"],"c8g4":[-487,"fxg4"],"e7d5":[-499,"exd5"],"e7f5":[-539,"Bxc5"],"f7f5":[-539,"Bxc5"],"c8h3":[-547,"Bxh3"],"c8e6":[-547,"Bxc5"],"e7g6":[-553,"Bxc5"],"h7h6":[-553,"Bxc5"],"a7a6":[-568,"Bxc5"],"g7g5":[-557,"Bxc5"],"c8f5":[-559,"Bxc5"],"c5a3":[-565,"bxa3"],"a7a5":[-571,"Bxc5"],"c8d7":[-576,"Bxc5"],"f7f6":[-576,"Bxc5"],"a8b8":[-581,"Bxc5"],"h8g8":[-581,"Bxc5"],"h8f8":[-583,"Bxc5"],"e8f8":[-585,"Bxc5"],"e8d7":[-588,"Bxc5"],"g7g6":[-589,"Bxc5"],"c5d4":[-589,"Bxd4"],"h7h5":[-591,"Bxc5"],"b7b5":[-591,"Bxc5"],"e8g8":[-592,"Bxc5"],"e8d8":[-596,"Bxc5"],"e7g8":[-602,"Bxc5"]},
+"r1b1k2r/ppp1nppp/2p5/8/4P3/2N1PP2/PPP4P/R3KB1R b KQkq":{"c8e6":[-62,"h4"],"f7f6":[-64,"h4"],"e8g8":[-64,"h4"],"f7f5":[-69,"Rg1"],"e7g8":[-72,"Bd3"],"g7g5":[-72,"h4"],"h7h6":[-73,"h4"],"a7a5":[-78,"h4"],"g7g6":[-80,"h4"],"a8b8":[-89,"h4"],"h8f8":[-82,"h4"],"a7a6":[-82,"h4"],"e7g6":[-82,"f4"],"c8d7":[-85,"h4"],"h8g8":[-85,"h4"],"b7b6":[-86,"h4"],"c6c5":[-97,"O-O-O"],"e8f8":[-103,"h4"],"h7h5":[-108,"Rg1"],"e8d8":[-121,"h4"],"e8d7":[-126,"h4"],"b7b5":[-132,"a4"],"c8f5":[-444,"exf5"],"c8g4":[-474,"fxg4"],"e7f5":[-496,"exf5"],"e7d5":[-508,"exd5"],"c8h3":[-556,"Bxh3"]},
+"r1bqk1nr/pppp1ppp/2n5/2b5/4P3/1N6/PPP2PPP/RNBQKB1R b KQkq":{"c5b6":[-29,"Nc3"],"c5b4":[-38,"c3"],"c5e7":[-41,"Nc3"],"c5d6":[-72,"Bd3"],"c5f8":[-102,"a3"],"d8e7":[-103,"Nxc5"],"b7b6":[-126,"Nxc5"],"d7d6":[-143,"Nxc5"],"c5f2":[-332,"Kxf2"],"g8f6":[-398,"Nxc5"],"d7d5":[-401,"Nxc5"],"d8h4":[-431,"Nxc5"],"f7f5":[-460,"Nxc5"],"a7a5":[-467,"Nxc5"],"a7a6":[-473,"Nxc5"],"g8e7":[-474,"Nxc5"],"g8h6":[-488,"Nxc5"],"h7h5":[-491,"Nxc5"],"c6e5":[-508,"Nxc5"],"d8f6":[-510,"Nxc5"],"g7g6":[-515,"Nxc5"],"g7g5":[-516,"Nxc5"],"c6b4":[-517,"Nxc5"],"c5a3":[-517,"Nxa3"],"h7h6":[-519,"Nxc5"],"c6e7":[-525,"Nxc5"],"c6a5":[-527,"Nxc5"],"e8f8":[-529,"Nxc5"],"a8b8":[-539,"Nxc5"],"f7f6":[-559,"Qh5+"],"c5d4":[-561,"Nxd4"],"b7b5":[-569,"Nxc5"],"c5e3":[-571,"Bxe3"],"c6b8":[-596,"Nxc5"],"c6d4":[-601,"Nxc5"],"e8e7":[-639,"Nxc5"],"d8g5":[-761,"Bxg5"]},
+"r1bqk1nr/pppp1ppp/1bn5/8/4P3/1NN5/PPP2PPP/R1BQKB1R b KQkq":{"d7d6":[-31,"Qe2"],"g8f6":[-33,"a4"],"g8e7":[-39,"Bg5"],"d8f6":[-58,"Qe2"],"h7h6":[-71,"a4"],"a7a5":[-72,"Bb5"],"a7a6":[-76,"Nd5"],"d8e7":[-76,"Bd3"],"d8h4":[-91,"g3"],"h7h5":[-101,"Bf4"],"c6b4":[-122,"Bf4"],"c6a5":[-123,"Nd5"],"c6e7":[-125,"a4"],"c6e5":[-126,"a4"],"a8b8":[-136,"a4"],"e8f8":[-142,"Bf4"],"f7f6":[-152,"Qh5+"],"f7f5":[-160,"a4"],"d7d5":[-160,"exd5"],"c6b8":[-178,"a4"],"g8h6":[-179,"a4"],"g7g6":[-181,"a4"],"g7g5":[-213,"Nd5"],"b6a5":[-257,"Nxa5"],"e8e7":[-268,"a4"],"b6f2":[-421,"Kxf2"],"c6d4":[-513,"Nxd4"],"b6c5":[-597,"Nxc5"],"b6d4":[-637,"Nxd4"],"b6e3":[-683,"Bxe3"],"d8g5":[-783,"Bxg5"]},
+"r1bqk2r/pppp1ppp/1bn2n2/6B1/4P3/1NN5/PPP2PPP/R2QKB1R b KQkq":{"a7a5":[-28,"a4"],"h7h6":[-32,"Bh4"],"e8g8":[-32,"Qe2"],"d7d6":[-50,""],"d8e7":[-117,"Qe2"],"a7a6":[-119,"Qe2"],"c6e5":[-128,"f4"],"a8b8":[-135,"a4"],"e8f8":[-139,"Qe2"],"h8g8":[-140,"Qd2"],"d7d5":[-143,"exd5"],"h7h5":[-178,"Qe2"],"h8f8":[-195,"a4"],"c6b4":[-201,"e5"],"e8e7":[-229,"Bxf6+"],"c6e7":[-269,"e5"],"c6a5":[-300,"e5"],"c6b8":[-375,"e5"],"b6f2":[-387,"Kxf2"],"b6a5":[-446,"Nxa5"],"c6d4":[-470,"Nxd4"],"f6e4":[-504,"Bxd8"],"g7g6":[-557,"Qf3"],"b6c5":[-582,"Nxc5"],"f6g4":[-583,"Qxg4"],"b6d4":[-583,"Nxd4"],"f6d5":[-597,"Bxd8"],"b6e3":[-607,"Bxe3"],"f6g8":[-710,"Bxd8"],"f6h5":[-720,"Bxd8"]},
+"r1bqk2r/pppp1pp1/1bn2n1p/8/4P2B/1NN5/PPP2PPP/R2QKB1R b KQkq":{"e8g8":[-7,"Qe2"],"d7d6":[-38,"f3"],"d8e7":[-44,"Bb5"],"c6e5":[-54,"a4"],"a7a5":[-57,"Bb5"],"g7g5":[-62,"Bg3"],"d7d5":[-116,"exd5"],"g7g6":[-118,"Qd2"],"h8g8":[-124,"a4"],"c6e7":[-143,"Bxf6"],"e8f8":[-149,"Qe2"],"h6h5":[-150,"Nd5"],"a7a6":[-160,"Nd5"],"a8b8":[-167,"a4"],"h8h7":[-199,"a4"],"h8f8":[-203,"a4"],"c6b4":[-203,"e5"],"e8e7":[-221,"a4"],"c6a5":[-327,"e5"],"f6e4":[-389,"Bxd8"],"c6b8":[-404,"e5"],"f6g4":[-441,"Bxd8"],"b6a5":[-443,"Nxa5"],"b6f2":[-446,"Bxf2"],"c6d4":[-448,"Nxd4"],"b6c5":[-465,"Nxc5"],"f6d5":[-562,"Bxd8"],"b6e3":[-564,"fxe3"],"b6d4":[-584,"Nxd4"],"f6g8":[-670,"Bxd8"],"f6h5":[-703,"Bxd8"],"f6h7":[-721,"Bxd8"]},
+"r1bqk1nr/pppp1ppp/2n5/2b5/3NP3/2P5/PP3PPP/RNBQKB1R b KQkq":{"g8f6":[61,"Nxc6"],"d8h4":[60,"Qc2"],"c5b6":[10,"Nxc6"],"d8e7":[9,"Bd3"],"c6e5":[4,"Nd2"],"g8e7":[3,"Be3"],"d8f6":[-6,"Be3"],"d7d6":[-7,"Bb5"],"h7h6":[-33,"Be3"],"c5d4":[-30,"cxd4"],"g8h6":[-32,"g3"],"a7a6":[-35,"Be3"],"a7a5":[-39,"Be3"],"b7b6":[-42,"Bb5"],"c5e7":[-53,"Nf5"],"c6d4":[-55,"cxd4"],"d7d5":[-56,"Nb3"],"c6e7":[-58,"Bd3"],"a8b8":[-64,"Be3"],"c6b8":[-72,"b4"],"g7g6":[-75,"Be3"],"h7h5":[-75,"Bb5"],"c5f8":[-77,"Bc4"],"e8f8":[-78,"Be2"],"c5d6":[-94,"Bc4"],"g7g5":[-120,"Be3"],"b7b5":[-137,"Bxb5"],"e8e7":[-138,"Bg5+"],"f7f5":[-142,"Nxf5"],"c6a5":[-214,"b4"],"c6b4":[-482,"cxb4"],"c5b4":[-550,"Nxc6"],"c5a3":[-576,"Nxa3"],"f7f6":[-576,"Qh5+"],"d8g5":[-744,"Bxg5"]},
+"r1bqk2r/pppp1ppp/2N2n2/2b5/4P3/2P5/PP3PPP/RNBQKB1R b KQkq":{"b7c6":[66,"Nd2"],"d7c6":[-17,"Qxd8+"],"c5f2":[-366,"Kxf2"],"f6e4":[-642,"Nxd8"],"e8g8":[-643,"Nxd8"],"d7d6":[-692,"Nxd8"],"d7d5":[-692,"Nxd8"],"h7h6":[-724,"Nxd8"],"c5e3":[-724,"Nxd8"],"a7a5":[-725,"Nxd8"],"h8f8":[-731,"Nxd8"],"b7b6":[-733,"Nxd8"],"c5b6":[-733,"Nxd8"],"h8g8":[-742,"Nxd8"],"a7a6":[-746,"Nxd8"],"c5d6":[-747,"Nxd8"],"h7h5":[-752,"Nxd8"],"a8b8":[-752,"Nxd8"],"f6g4":[-756,"Nxd8"],"c5e7":[-775,"Nxd8"],"b7b5":[-783,"Nxd8"],"d8e7":[-793,"Nxe7"],"c5f8":[-825,"Nxd8"],"c5b4":[-828,"Nxd8"],"c5a3":[-835,"Nxd8"],"g7g6":[-857,"Nxd8"],"f6g8":[-871,"Nxd8"],"e8f8":[-900,"Nxd8"],"c5d4":[-920,"Nxd8"],"f6d5":[-920,"Nxd8"],"g7g5":[-920,"Nxd8"],"f6h5":[-934,"Nxd8"]},
+"r1bqk2r/p1pp1ppp/2p2n2/2b5/4P3/2PB4/PP3PPP/RNBQK2R b KQkq":{"d7d5":[77,"exd5"],"e8g8":[39,"O-O"],"d8e7":[-11,"Nd2"],"d7d6":[-31,"Bg5"],"h7h5":[-50,"Bg5"],"c5b6":[-60,"e5"],"a7a5":[-63,"e5"],"c5e7":[-71,"e5"],"h7h6":[-72,"e5"],"a8b8":[-74,"e5"],"f6g8":[-77,"Nd2"],"g7g6":[-80,"e5"],"c8b7":[-85,"e5"],"c5d6":[-86,"O-O"],"a7a6":[-95,"e5"],"e8f8":[-100,"Nd2"],"c5f8":[-101,"e5"],"h8f8":[-210,"e5"],"h8g8":[-207,"e5"],"e8e7":[-218,"e5"],"g7g5":[-241,"Bxg5"],"c5f2":[-309,"Kxf2"],"f6e4":[-315,"Bxe4"],"c8a6":[-316,"Bxa6"],"f6d5":[-443,"exd5"],"f6g4":[-444,"Qxg4"],"f6h5":[-504,"Qxh5"],"c5b4":[-513,"cxb4"],"c5a3":[-554,"Nxa3"],"c5e3":[-560,"Bxe3"],"c5d4":[-591,"cxd4"]},
+"r1bqkbnr/pppp1ppp/2n5/8/2BpP3/5N2/PPP2PPP/RNBQK2R b KQkq":{"g8f6":[12,"e5"],"f8c5":[0,"c3"],"f8e7":[-38,"Nxd4"],"d7d6":[-44,"Nxd4"],"f8b4":[-45,"c3"],"g7g6":[-60,"Nxd4"],"g8e7":[-67,"Nxd4"],"a7a6":[-74,"Nxd4"],"h7h6":[-77,"Nxd4"],"c6a5":[-79,"Qxd4"],"g8h6":[-88,"O-O"],"d8e7":[-101,"O-O"],"a7a5":[-102,"O-O"],"d8f6":[-109,"O-O"],"d7d5":[-114,"exd5"],"b7b6":[-116,"c3"],"a8b8":[-120,"c3"],"b7b5":[-121,"Bxb5"],"d4d3":[-127,"O-O"],"f8d6":[-128,"O-O"],"f7f5":[-128,"Ng5"],"c6b4":[-140,"O-O"],"h7h5":[-141,"O-O"],"f7f6":[-163,"Nxd4"],"c6e7":[-174,"O-O"],"c6b8":[-195,"Ne5"],"g7g5":[-205,"Bxg5"],"e8e7":[-216,"c3"],"c6e5":[-476,"Nxe5"],"f8a3":[-492,"Nxa3"],"d8h4":[-741,"Nxh4"],"d8g5":[-792,"Bxg5"]},
+"r1bqkb1r/pppp1ppp/2n2n2/4P3/2Bp4/5N2/PPP2PPP/RNBQK2R b KQkq":{"d7d5":[0,"Bb5"],"f6e4":[-10,"Bd5"],"f6g4":[-32,"O-O"],"f6g8":[-62,"O-O"],"d8e7":[-171,"O-O"],"f6h5":[-193,"Ng5"],"c6e5":[-236,"Nxe5"],"b7b5":[-261,"exf6"],"f8b4":[-270,"c3"],"f8e7":[-288,"exf6"],"f8c5":[-334,"exf6"],"h7h5":[-360,"exf6"],"a7a6":[-362,"exf6"],"a7a5":[-368,"exf6"],"h7h6":[-374,"exf6"],"g7g6":[-376,"exf6"],"d7d6":[-384,"exf6"],"h8g8":[-394,"exf6"],"d4d3":[-395,"exf6"],"c6e7":[-403,"exf6"],"c6a5":[-410,"exf6"],"c6b4":[-415,"exf6"],"g7g5":[-428,"exf6"],"b7b6":[-437,"exf6"],"a8b8":[-439,"exf6"],"f8a3":[-472,"Nxa3"],"f6d5":[-523,"Bxd5"],"f8d6":[-525,"exd6"],"c6b8":[-535,"exf6"],"e8e7":[-598,"exf6+"]},
+"r1bqkb1r/ppp2ppp/2n2n2/1B1pP3/3p4/5N2/PPP2PPP/RNBQK2R b KQkq":{"f6d7":[10,"O-O"],"f6e4":[-8,"Nxd4"],"d8e7":[-46,"O-O"],"f6g8":[-49,"Nxd4"],"f6g4":[-101,"O-O"],"f8e7":[-272,"Bxc6+"],"f8c5":[-294,"exf6"],"f6h5":[-321,"Nxd4"],"c8g4":[-310,"exf6"],"f8b4":[-328,"c3"],"f8d6":[-332,"exd6"],"c8f5":[-335,"Bxc6+"],"a7a6":[-344,"Bxc6+"],"d8d7":[-344,"exf6"],"c8e6":[-351,"exf6"],"c8d7":[-353,"exf6"],"h7h5":[-362,"exf6"],"d4d3":[-371,"exf6"],"h8g8":[-373,"exf6"],"h7h6":[-384,"exf6"],"a7a5":[-385,"exf6"],"g7g6":[-395,"exf6"],"a8b8":[-419,"exf6"],"c8h3":[-442,"exf6"],"g7g5":[-457,"Bxg5"],"f8a3":[-468,"Nxa3"],"e8d7":[-475,"exf6"],"e8e7":[-538,"exf6+"],"d8d6":[-603,"exd6"],"b7b6":[-688,"Bxc6+"]},
+"r1bqkb1r/ppp2ppp/2n5/1B1pP3/3Nn3/8/PPP2PPP/RNBQK2R b KQkq":{"f8c5":[-3,"Be3"],"c8d7":[-10,"Bxc6"],"a7a6":[-40,"Bxc6+"],"f8b4":[-53,"c3"],"d8d7":[-67,"O-O"],"d8h4":[-68,"O-O"],"h7h5":[-245,"Nxc6"],"e4f2":[-246,"Nxc6"],"d8e7":[-285,"Nxc6"],"c8e6":[-295,"Nxc6"],"g7g6":[-309,"Nxc6"],"e4c5":[-314,"Nxc6"],"h7h6":[-315,"Nxc6"],"f7f5":[-316,"Nxc6"],"a8b8":[-332,"Nxc6"],"c8h3":[-374,"gxh3"],"a7a5":[-424,"Nxc6"],"h8g8":[-429,"Nxc6"],"f7f6":[-433,"Nxc6"],"f8d6":[-440,"exd6"],"g7g5":[-459,"Nxc6"],"e4f6":[-465,"exf6"],"e4d6":[-467,"exd6"],"f8a3":[-473,"Nxa3"],"c8f5":[-486,"Nxf5"],"c8g4":[-507,"Qxg4"],"f8e7":[-512,"Nxc6"],"e8e7":[-540,"Bxc6"],"e4c3":[-548,"Nxc3"],"e4g3":[-558,"hxg3"],"e4d2":[-559,"Nxd2"],"b7b6":[-586,"Bxc6+"],"e8d7":[-598,"Nxc6"],"e4g5":[-617,"Nxc6"],"d8g5":[-689,"Bxg5"],"d8f6":[-724,"exf6"],"d8d6":[-775,"exd6"]},
+"r2qkb1r/pppb1ppp/2B5/3pP3/3Nn3/8/PPP2PPP/RNBQK2R b KQkq":{"b7c6":[-8,"O-O"],"d7c6":[-27,"O-O"],"f8b4":[-396,"c3"],"f8c5":[-447,"Bxd7+"],"d8e7":[-472,"Bxd7+"],"e4c5":[-515,"Bxd7+"],"a7a6":[-518,"Bxb7"],"e4f2":[-519,"Bxd7+"],"h7h5":[-526,"Bxb7"],"f7f5":[-527,"Bxb7"],"f8e7":[-538,"Bxb7"],"a7a5":[-538,"Bxb7"],"a8b8":[-550,"Bxd7+"],"h7h6":[-557,"Bxb7"],"g7g6":[-559,"Bxb7"],"f7f6":[-583,"Bxb7"],"d8h4":[-607,"Bxd7+"],"b7b5":[-596,"Bxa8"],"e4g5":[-597,"Bxb7"],"a8c8":[-599,"Bxd5"],"g7g5":[-611,"Bxb7"],"e4d6":[-614,"Bxd7+"],"d8c8":[-621,"Bxd5"],"d8b8":[-624,"Bxd5"],"h8g8":[-626,"Bxb7"],"b7b6":[-632,"Bxd5"],"e8e7":[-673,"Bxb7"],"f8d6":[-675,"Bxd7+"],"e4f6":[-698,"exf6"],"e4g3":[-701,"Bxd7+"],"f8a3":[-707,"Bxd7+"],"e4d2":[-717,"Bxd7+"],"e4c3":[-733,"Bxd7+"],"d8g5":[-742,"Bxd7+"],"d8f6":[-893,"Bxd7+"]},
+"r2qkb1r/p1pb1ppp/2p5/3pP3/3Nn3/8/PPP2PPP/RNBQ1RK1 b kq":{"f8c5":[-10,"f3"],"d8c8":[-33,"Be3"],"d8b8":[-37,"Nc3"],"a7a5":[-37,"f3"],"c6c5":[-41,"Nb3"],"d8e7":[-42,"f3"],"f8e7":[-42,"f3"],"a8b8":[-48,"f3"],"h7h5":[-55,"Nd2"],"f8b4":[-56,"f3"],"g7g6":[-60,"Re1"],"d8h4":[-65,"Be3"],"a7a6":[-67,"f3"],"e4c5":[-69,"f4"],"h7h6":[-70,"f3"],"e4g5":[-75,"f4"],"d7c8":[-85,"f3"],"a8c8":[-100,"f3"],"g7g5":[-121,"Nd2"],"d7e6":[-125,"Nxc6"],"f7f5":[-142,"e6"],"h8g8":[-158,"Qh5"],"e8e7":[-169,"f3"],"f7f6":[-197,"e6"],"e4f2":[-369,"Rxf2"],"e4f6":[-378,"exf6"],"d7h3":[-400,"gxh3"],"e4d6":[-495,"exd6"],"f8d6":[-460,"exd6"],"d7g4":[-521,"Qxg4"],"e4g3":[-530,"fxg3"],"d7f5":[-537,"Nxf5"],"e4c3":[-549,"Nxc3"],"e4d2":[-551,"Nxd2"],"f8a3":[-551,"Nxa3"],"d8g5":[-602,"Bxg5"],"d8f6":[-711,"exf6"]},
+"r1bqkb1r/pppp1ppp/2n2n2/8/2BpP3/5N2/PPP2PPP/RNBQ1RK1 b kq":{"f6e4":[42,"Re1"],"f8c5":[3,"e5"],"f8e7":[-38,"Re1"],"d7d6":[-50,"Nxd4"],"f8b4":[-54,"a3"],"a7a5":[-59,"Re1"],"h7h6":[-73,"Re1"],"f6g4":[-87,"Nxd4"],"c6a5":[-107,"e5"],"a7a6":[-122,"Ng5"],"d7d5":[-131,"exd5"],"d4d3":[-135,"cxd3"],"h7h5":[-156,"Ng5"],"g7g6":[-158,"Ng5"],"d8e7":[-160,"e5"],"a8b8":[-168,"Ng5"],"f6g8":[-170,"c3"],"b7b5":[-173,"Bxb5"],"f8d6":[-181,"e5"],"b7b6":[-200,"e5"],"c6b8":[-226,"Re1"],"c6e7":[-235,"e5"],"c6b4":[-240,"e5"],"h8g8":[-254,"Ng5"],"g7g5":[-256,"Nxg5"],"f6h5":[-372,"Ng5"],"e8e7":[-464,"e5"],"c6e5":[-506,"Nxe5"],"f8a3":[-528,"Nxa3"],"f6d5":[-700,"exd5"]},
+"r1bqkb1r/pppp1ppp/2n5/8/2Bpn3/5N2/PPP2PPP/RNBQR1K1 b kq":{"d7d5":[25,"Bxd5"],"f7f5":[-109,"Bd5"],"f8e7":[-208,"Rxe4"],"d7d6":[-348,"Rxe4+"],"h7h6":[-367,"Rxe4+"],"a7a5":[-382,"Rxe4+"],"f8c5":[-388,"Rxe4+"],"f8b4":[-368,"Rxe4+"],"a7a6":[-380,"Rxe4+"],"f8d6":[-388,"Rxe4+"],"h7h5":[-421,"Rxe4+"],"a8b8":[-424,"Rxe4+"],"d8e7":[-439,"Bd5"],"f8a3":[-445,"Nxa3"],"c6e7":[-445,"Rxe4"],"b7b6":[-446,"Rxe4+"],"g7g6":[-450,"Rxe4+"],"d4d3":[-473,"Rxe4+"],"c6b4":[-498,"Rxe4+"],"c6a5":[-499,"Qxd4"],"f7f6":[-499,"Rxe4+"],"b7b5":[-510,"Rxe4+"],"h8g8":[-520,"Bd5"],"g7g5":[-542,"Bxg5"],"d8f6":[-546,"Rxe4+"],"c6b8":[-601,"Qxd4"],"c6e5":[-682,"Nxe5"],"d8h4":[-866,"Nxh4"],"d8g5":[-939,"Nxg5"],"e8e7":[-9999,"Rxe4+"]},
+"r1bqkb1r/ppp2ppp/2n5/3B4/3pn3/5N2/PPP2PPP/RNBQR1K1 b kq":{"d8d5":[36,"Nc3"],"f7f5":[-155,"Bxc6+"],"c8f5":[-404,"Bxe4"],"f8d6":[-494,"Rxe4+"],"f8c5":[-495,"Rxe4+"],"f8e7":[-499,"Bxe4"],"c8e6":[-500,"Bxe4"],"c6b4":[-539,"Rxe4+"],"h7h6":[-543,"Bxe4"],"a8b8":[-548,"Bxe4"],"d8d6":[-549,"Bxe4"],"a7a5":[-553,"Bxe4"],"c8g4":[-556,"Bxe4"],"c8d7":[-557,"Bxe4"],"f8b4":[-561,"Rxe4+"],"c6e5":[-549,"Rxe4"],"h7h5":[-553,"Rxe4+"],"a7a6":[-567,"Bxe4"],"f7f6":[-572,"Bxe4"],"c6a5":[-577,"Rxe4+"],"d4d3":[-585,"Bxe4"],"d8d7":[-595,"Bxe4"],"d8e7":[-604,"Bxe4"],"c8h3":[-604,"Bxe4"],"f8a3":[-624,"Bxc6+"],"g7g6":[-624,"Bxc6+"],"c6b8":[-646,"Rxe4+"],"h8g8":[-657,"Bxe4"],"c6e7":[-662,"Bxe4"],"g7g5":[-674,"Bxe4"],"d8f6":[-683,"Bxe4"],"e8d7":[-707,"Rxe4"],"e8e7":[-785,"Rxe4+"],"b7b6":[-829,"Bxc6+"],"b7b5":[-839,"Bxc6+"],"d8h4":[-893,"Nxh4"],"d8g5":[-984,"Bxg5"]},
+"r1b1kb1r/ppp2ppp/2n5/3q4/3pn3/2N2N2/PPP2PPP/R1BQR1K1 b kq":{"d5a5":[15,"Nxe4"],"d5h5":[13,"Nxe4"],"d5d7":[12,"Nxe4"],"d5f5":[-15,"Nxe4"],"d5d8":[-42,"Rxe4+"],"d5c4":[-67,"Nd2"],"d5e6":[-170,"Rxe4"],"c8f5":[-507,"Nxd5"],"d4c3":[-515,"Qxd5"],"d5d6":[-516,"Nxe4"],"c8e6":[-540,"Nxd5"],"d5c5":[-585,"Nxe4"],"c8g4":[-589,"Nxd5"],"c8d7":[-601,"Nxd5"],"f8d6":[-601,"Nxd5"],"c8h3":[-607,"Nxd5"],"f7f5":[-587,"Nxd5"],"d5e5":[-596,"Nxe5"],"d5a2":[-601,"Nxa2"],"c6e7":[-607,"Nxd5"],"f8b4":[-608,"Nxd5"],"c6b4":[-633,"Nxd5"],"d5g5":[-639,"Nxg5"],"f8c5":[-642,"Nxd5"],"d5b3":[-648,"axb3"],"h7h6":[-676,"Nxd5"],"e8d8":[-682,"Nxd5"],"a7a5":[-682,"Nxd5"],"b7b6":[-686,"Nxd5"],"a7a6":[-688,"Nxd5"],"h7h5":[-691,"Nxd5"],"f8a3":[-691,"Nxd5"],"d4d3":[-697,"Nxd5"],"f8e7":[-704,"Nxd5"],"a8b8":[-715,"Nxd5"],"b7b5":[-717,"Nxd5"],"h8g8":[-727,"Nxd5"],"f7f6":[-732,"Nxd5"],"g7g6":[-738,"Nxd5"],"c6a5":[-742,"Nxd5"],"c6d8":[-760,"Nxd5"],"c6e5":[-761,"Nxd5"],"e8d7":[-763,"Nxd5"],"d5b5":[-811,"Nxb5"],"e8e7":[-811,"Nxd5+"],"c6b8":[-829,"Nxd5"],"g7g5":[-847,"Nxd5"]},
+"r1b1kb1r/ppp2ppp/2n5/q7/3pN3/5N2/PPP2PPP/R1BQR1K1 b kq":{"c8e6":[0,"Neg5"],"f8e7":[-8,"Bg5"],"c6e7":[-185,"Bd2"],"f8b4":[-330,"Nd6+"],"f7f6":[-386,"Nd6+"],"e8e7":[-450,"Bg5+"],"a5e1":[-496,"Nxe1"],"c6e5":[-501,"Nxe5"],"e8d8":[-501,"Bg5+"],"f8a3":[-522,"Nd6+"],"e8d7":[-522,"Nxd4"],"f7f5":[-547,"Nd6+"],"f8c5":[-608,"Nxc5+"],"a5e5":[-692,"Nxe5"],"c8d7":[-752,"Nd6+"],"f8d6":[-784,"Nxd6+"],"a5c5":[-9999,"Nf6+"],"c8g4":[-9999,"Nf6+"],"c8f5":[-9999,"Nf6+"],"a5f5":[-9999,"Nf6+"],"h7h6":[-9999,"Nf6+"],"a5a2":[-9999,"Nf6+"],"a5b5":[-9999,"Nf6+"],"d4d3":[-9999,"Nf6+"],"a5d5":[-9999,"Nf6+"],"a5h5":[-9999,"Nf6+"],"a5a6":[-9999,"Nf6+"],"a5b6":[-9999,"Nf6+"],"a7a6":[-9999,"Nf6+"],"h7h5":[-9999,"Nf6+"],"a5a4":[-9999,"Nf6+"],"a5b4":[-9999,"Nf6+"],"a8b8":[-9999,"Nf6+"],"b7b6":[-9999,"Nf6+"],"h8g8":[-9999,"Nf6+"],"c6b4":[-9999,"Nf6+"],"b7b5":[-9999,"Nf6+"],"g7g6":[-9999,"Nf6+"],"c6b8":[-9999,"Nf6+"],"c8h3":[-9999,"Nf6+"],"a5a3":[-9999,"Nf6+"],"a5d2":[-9999,"Nf6+"],"g7g5":[-9999,"Nf6+"],"a5c3":[-9999,"Nf6+"],"a5g5":[-9999,"Nf6+"],"c6d8":[-9999,"Nf6#"]},
+"r1bqkb1r/pppp1ppp/2n2n2/6N1/2BpP3/8/PPP2PPP/RNBQK2R b KQkq":{"c6e5":[58,"Qxd4"],"d7d5":[47,"exd5"],"f8b4":[20,"c3"],"d8e7":[-79,"Bxf7+"],"f8c5":[-155,"Nxf7"],"d7d6":[-209,"Bxf7+"],"f8d6":[-235,"Nxf7"],"a7a5":[-237,"Bxf7+"],"b7b6":[-246,"Bxf7+"],"f8e7":[-256,"Nxf7"],"d4d3":[-320,"Bxf7+"],"g7g6":[-342,"Bxf7+"],"b7b5":[-353,"Bxf7+"],"h7h6":[-357,"Nxf7"],"a7a6":[-359,"Bxf7+"],"a8b8":[-375,"Bxf7+"],"f8a3":[-385,"Nxa3"],"h7h5":[-390,"Bxf7+"],"f6g8":[-455,"Bxf7+"],"e8e7":[-461,"Nxf7"],"c6a5":[-469,"Bxf7+"],"f6e4":[-485,"Bxf7+"],"h8g8":[-495,"Bxf7+"],"c6b4":[-500,"Bxf7+"],"f6d5":[-519,"Bxd5"],"f6g4":[-539,"Bxf7+"],"c6b8":[-555,"Bxf7+"],"f6h5":[-626,"Bxf7+"],"c6e7":[-9999,"Bxf7#"]},
+"r1bqkb1r/ppp2ppp/2n2n2/3P2N1/2Bp4/8/PPP2PPP/RNBQK2R b KQkq":{"d8e7":[60,"Kf1"],"c6a5":[35,"Qe2+"],"f8b4":[12,"c3"],"c6e5":[-5,"Qe2"],"c6b4":[-42,"O-O"],"b7b5":[-81,"Qe2+"],"c8g4":[-107,"dxc6"],"h7h6":[-107,"Qe2+"],"f6d5":[-163,"O-O"],"c6b8":[-231,"O-O"],"c6e7":[-296,"d6"],"f8d6":[-417,"dxc6"],"f8e7":[-447,"dxc6"],"d8d6":[-451,"dxc6"],"b7b6":[-451,"dxc6"],"f8c5":[-454,"dxc6"],"f6g4":[-455,"dxc6"],"a8b8":[-456,"dxc6"],"c8f5":[-457,"dxc6"],"a7a5":[-459,"dxc6"],"c8h3":[-461,"dxc6"],"c8d7":[-462,"dxc6"],"a7a6":[-462,"dxc6"],"f6d7":[-480,"dxc6"],"d4d3":[-485,"dxc6"],"g7g6":[-495,"dxc6"],"d8d7":[-495,"dxc6"],"f6e4":[-496,"Nxe4"],"f8a3":[-508,"dxc6"],"h7h5":[-521,"dxc6"],"h8g8":[-576,"dxc6"],"f6g8":[-530,"dxc6"],"d8d5":[-558,"Bxd5"],"f6h5":[-585,"dxc6"],"c8e6":[-594,"dxe6"],"e8d7":[-643,"dxc6+"],"e8e7":[-645,"dxc6"]},
+"r1b1kb1r/ppp1qppp/2n2n2/3P2N1/2Bp4/8/PPP2PPP/RNBQ1K1R b kq":{"c6e5":[89,"Qxd4"],"c8g4":[0,"f3"],"c6a5":[-22,"d6"],"h7h6":[-53,"dxc6"],"c6b4":[-124,"d6"],"e7c5":[-129,"Qe2+"],"c6d8":[-137,"Qxd4"],"c6b8":[-167,"d6"],"e7b4":[-215,"Qe2+"],"f6d5":[-296,"Bxd5"],"f6d7":[-373,"dxc6"],"c8f5":[-375,"dxc6"],"f6g4":[-379,"dxc6"],"f6e4":[-450,"Nxe4"],"b7b5":[-488,"Bxb5"],"e7e5":[-439,"dxc6"],"b7b6":[-480,"dxc6"],"g7g6":[-482,"dxc6"],"a8b8":[-483,"dxc6"],"c8d7":[-496,"dxc6"],"e7d6":[-496,"dxc6"],"h7h5":[-500,"dxc6"],"c8e6":[-512,"dxe6"],"a7a5":[-517,"dxc6"],"d4d3":[-524,"dxc6"],"a7a6":[-525,"dxc6"],"h8g8":[-528,"dxc6"],"e8d7":[-533,"dxc6+"],"e7d7":[-534,"dxc6"],"f6g8":[-535,"dxc6"],"e7d8":[-562,"dxc6"],"e8d8":[-568,"dxc6"],"c8h3":[-577,"dxc6"],"f6h5":[-591,"dxc6"],"e7e3":[-734,"Bxe3"],"e7e4":[-758,"Nxe4"],"e7e6":[-759,"dxe6"],"e7a3":[-842,"Nxa3"],"e7e2":[-939,"Qxe2+"],"e7e1":[-998,"Qxe1+"]},
+"r1b1kb1r/ppp1qppp/5n2/3Pn1N1/2BQ4/8/PPP2PPP/RNB2K1R b kq":{"e5c4":[65,"Qxc4"],"h7h6":[60,"Ne4"],"c8f5":[0,"Be2"],"c8d7":[-28,"Nc3"],"c7c6":[-57,"Nc3"],"a7a6":[-57,"Bb3"],"c7c5":[-60,"Bb5+"],"b7b6":[-77,"Bb5+"],"c8g4":[-81,"Bb5+"],"f6d7":[-104,"Na3"],"a7a5":[-120,"Nc3"],"f6g4":[-120,"Be2"],"h7h5":[-165,"Bb3"],"e5d7":[-167,"Nc3"],"e5g4":[-167,"d6"],"f6h5":[-182,"Nc3"],"h8g8":[-188,"Nc3"],"a8b8":[-191,"Bb5+"],"g7g6":[-198,"Bf4"],"e5g6":[-207,"d6"],"f6g8":[-216,"Bb3"],"b7b5":[-290,"Bxb5+"],"e7d6":[-302,"Bf4"],"f6d5":[-341,"Bxd5"],"c8h3":[-391,"Nxh3"],"e7d7":[-455,"Qxe5+"],"e7c5":[-461,"Qxe5+"],"e8d7":[-492,"Bb5+"],"f6e4":[-498,"Nxe4"],"e7b4":[-500,"Qxe5+"],"e8d8":[-533,"Qxe5"],"e5c6":[-570,"dxc6"],"e7d8":[-574,"Qxe5+"],"e5f3":[-599,"Nxf3"],"e5d3":[-605,"Bxd3"],"c8e6":[-638,"dxe6"],"e7a3":[-834,"Nxa3"],"e7e6":[-948,"dxe6"]},
+"r1b1kb1r/ppp1qppp/5n2/3P2N1/2Q5/8/PPP2PPP/RNB2K1R b kq":{"h7h6":[87,"Nf3"],"e7c5":[40,"Qxc5"],"c8f5":[11,"Nc3"],"e7b4":[-2,"Qxc7"],"e7d7":[-12,"Nc3"],"c8d7":[-21,"Nc3"],"c7c6":[-28,"dxc6"],"e7d8":[-51,"d6"],"c8g4":[-64,"Nc3"],"e7e5":[-73,"d6"],"f6g4":[-92,"Nc3"],"a7a5":[-110,"Nc3"],"a7a6":[-116,"Nc3"],"g7g6":[-118,"Nc3"],"f6d7":[-124,"Nc3"],"h7h5":[-128,"Nc3"],"e7d6":[-140,"Nc3"],"h8g8":[-137,"Nc3"],"a8b8":[-145,"Nc3"],"c7c5":[-190,"Nc3"],"e8d7":[-210,"Nc3"],"f6g8":[-235,"Nc3"],"f6h5":[-314,"Nc3"],"b7b6":[-316,"Qc6+"],"b7b5":[-321,"Qc6+"],"f6d5":[-340,"Qxd5"],"e8d8":[-378,"d6"],"c8h3":[-429,"gxh3"],"c8e6":[-513,"dxe6"],"f6e4":[-522,"Nxe4"],"e7e1":[-721,"Kxe1"],"e7e3":[-724,"Bxe3"],"e7a3":[-770,"Nxa3"],"e7e4":[-771,"Nxe4"],"e7e2":[-781,"Qxe2+"],"e7e6":[-821,"dxe6"]},
+"r1bqkbnr/pppp1ppp/2n5/8/3pP3/2P2N2/PP3PPP/RNBQKB1R b KQkq":{"d4c3":[22,"Nxc3"],"d7d5":[7,"exd5"],"g8f6":[2,"e5"],"g8e7":[-24,"cxd4"],"h7h6":[-63,"cxd4"],"a7a6":[-66,"cxd4"],"f8e7":[-70,""],"d4d3":[-73,"Bxd3"],"a7a5":[-74,"cxd4"],"d7d6":[-78,"Bc4"],"f8c5":[-89,"cxd4"],"f8d6":[-93,"cxd4"],"c6e7":[-101,"cxd4"],"f7f5":[-101,"e5"],"d8e7":[-102,"Bd3"],"h7h5":[-111,"cxd4"],"g7g6":[-113,"cxd4"],"g8h6":[-114,"cxd4"],"a8b8":[-116,"Bc4"],"d8f6":[-119,"cxd4"],"b7b6":[-130,"cxd4"],"c6a5":[-134,"cxd4"],"g7g5":[-138,"Bxg5"],"f7f6":[-140,"cxd4"],"c6b8":[-156,"Bc4"],"b7b5":[-180,"cxd4"],"e8e7":[-231,"cxd4"],"c6b4":[-391,"cxb4"],"f8b4":[-415,"cxb4"],"f8a3":[-457,"Nxa3"],"c6e5":[-487,"Nxe5"],"d8h4":[-730,"Nxh4"],"d8g5":[-765,"Nxg5"]},
+"r1bqkbnr/ppp2ppp/2n5/3P4/3p4/2P2N2/PP3PPP/RNBQKB1R b KQkq":{"d8d5":[2,"cxd4"],"c6b8":[-175,"Bb5+"],"c6e7":[-188,"Bb5+"],"d8e7":[-205,"Be2"],"c6a5":[-334,"b4"],"c6b4":[-368,"cxb4"],"d4c3":[-411,"dxc6"],"g8e7":[-460,"dxc6"],"c8d7":[-473,"dxc6"],"c6e5":[-474,"Nxe5"],"c8g4":[-486,"dxc6"],"f8b4":[-501,"dxc6"],"d8d6":[-503,"dxc6"],"g8f6":[-504,"dxc6"],"d8f6":[-513,"dxc6"],"f8d6":[-517,"dxc6"],"d8d7":[-520,"dxc6"],"c8e6":[-522,"dxc6"],"g7g6":[-526,"dxc6"],"f8c5":[-529,"dxc6"],"h7h5":[-531,"dxc6"],"c8h3":[-534,"dxc6"],"b7b6":[-538,"dxc6"],"c8f5":[-541,"dxc6"],"a7a5":[-548,"dxc6"],"g8h6":[-553,"dxc6"],"f8e7":[-554,"dxc6"],"a8b8":[-557,"dxc6"],"f7f6":[-562,"dxc6"],"b7b5":[-563,"dxc6"],"g7g5":[-565,"dxc6"],"a7a6":[-566,"dxc6"],"h7h6":[-568,"dxc6"],"d4d3":[-574,"dxc6"],"f8a3":[-579,"Nxa3"],"f7f5":[-607,"dxc6"],"e8e7":[-656,"dxc6"],"e8d7":[-665,"dxc6+"],"d8h4":[-815,"Nxh4"],"d8g5":[-907,"Nxg5"]},
+"r1b1kbnr/ppp2ppp/2n5/3q4/3P4/5N2/PP3PPP/RNBQKB1R b KQkq":{"c8g4":[14,"Be2"],"f8b4":[5,"Nc3"],"c8e6":[-7,"Nc3"],"f8d6":[-21,"Nc3"],"d5h5":[-21,"d5"],"g8f6":[-21,"Nc3"],"d5a5":[-28,""],"c8f5":[-34,"Nc3"],"h7h6":[-59,"Nc3"],"c8d7":[-64,"Nc3"],"d5d6":[-65,"Nc3"],"a7a6":[-67,"Nc3"],"d5d7":[-70,"Nc3"],"d5d8":[-72,"d5"],"d5f5":[-74,"Nc3"],"c6b4":[-82,"Nc3"],"f8e7":[-85,"Nc3"],"g7g5":[-89,"Qe2+"],"b7b6":[-101,"Nc3"],"a8b8":[-108,"Nc3"],"g8e7":[-109,"Nc3"],"a7a5":[-111,"Nc3"],"g8h6":[-120,"Nc3"],"h7h5":[-120,"Nc3"],"d5e6":[-121,"Be2"],"c6a5":[-125,"Bd3"],"d5e4":[-126,"Be2"],"f7f6":[-137,"Nc3"],"c6d8":[-146,"Nc3"],"b7b5":[-149,"Nc3"],"c6b8":[-151,"Nc3"],"g7g6":[-174,"Nc3"],"c6e7":[-200,"Nc3"],"f7f5":[-218,"Nc3"],"e8d8":[-262,"Nc3"],"e8d7":[-276,"Nc3"],"e8e7":[-323,"Nc3"],"f8c5":[-334,"dxc5"],"c8h3":[-365,"gxh3"],"c6d4":[-370,"Qxd4"],"f8a3":[-474,"Nxa3"],"c6e5":[-509,"Nxe5"],"d5f3":[-545,"Qxf3"],"d5a2":[-658,"Rxa2"],"d5d4":[-676,"Nxd4"],"d5c5":[-702,"dxc5"],"d5e5":[-719,"Nxe5"],"d5b5":[-756,"Bxb5"],"d5c4":[-764,"Bxc4"],"d5g5":[-766,"Nxg5"],"d5b3":[-792,"Qxb3"]},
+"r1b1k1nr/ppp2ppp/2n5/3q4/1b1P4/2N2N2/PP3PPP/R1BQKB1R b KQkq":{"c8g4":[-1,"Be2"],"c8f5":[-14,"Be2"],"g8f6":[-18,"Bd3"],"g8e7":[-19,"a3"],"c8e6":[-24,"a3"],"d5a5":[-28,"Bd2"],"d5d6":[-43,"a3"],"d5d7":[-65,"a3"],"a7a6":[-65,"Bd3"],"b4c3":[-67,"bxc3"],"c8d7":[-73,"Be2"],"h7h6":[-75,"Bd3"],"b4a5":[-80,"Be2"],"d5h5":[-92,"d5"],"d5d8":[-97,"d5"],"h7h5":[-90,"Be2"],"g7g5":[-91,"Nxg5"],"a7a5":[-91,"Be2"],"b7b6":[-92,"Be2"],"c6e7":[-110,"Bd3"],"c6d8":[-115,"Be2"],"a8b8":[-115,"Be2"],"c6a5":[-117,"Bd3"],"g8h6":[-126,"Bd3"],"f7f6":[-129,"Be2"],"g7g6":[-134,"Be2"],"d5e4":[-134,"Be2"],"b7b5":[-135,"a4"],"d5e6":[-140,"Be2"],"c6b8":[-160,"Bd3"],"d5f5":[-176,"d5"],"e8f8":[-185,"Be2"],"f7f5":[-229,"Be2"],"e8e7":[-234,"Be2"],"e8d8":[-245,"Be2"],"e8d7":[-282,"Be2"],"c8h3":[-396,"gxh3"],"c6d4":[-404,"Qxd4"],"c6e5":[-516,"Nxe5"],"d5f3":[-541,"gxf3"],"d5a2":[-686,"Rxa2"],"d5d4":[-688,"Nxd4"],"d5c5":[-703,"dxc5"],"d5e5":[-715,"Nxe5"],"b4d6":[-724,"Nxd5"],"d5c4":[-747,"Bxc4"],"d5b3":[-765,"Qxb3"],"b4c5":[-766,"Nxd5"],"d5g5":[-770,"Nxg5"],"b4e7":[-770,"Nxd5"],"b4a3":[-771,"Nxd5"],"d5b5":[-778,"Bxb5"],"b4f8":[-782,"Nxd5"]},
+"r3k1nr/ppp2ppp/2n5/3q4/1b1P2b1/2N2N2/PP2BPPP/R1BQK2R b KQkq":{"g4f3":[8,"Bxf3"],"d5a5":[-28,"O-O"],"g8f6":[-35,"O-O"],"g8e7":[-37,"O-O"],"e8c8":[-48,"O-O"],"d5d7":[-56,"a3"],"b4c3":[-62,"bxc3"],"d5f5":[-64,"h3"],"a8d8":[-68,"O-O"],"d5d6":[-78,"O-O"],"h7h6":[-109,"O-O"],"d5d8":[-110,"O-O"],"g4e6":[-112,"O-O"],"g4h5":[-117,"O-O"],"h7h5":[-127,"O-O"],"c6e7":[-130,"O-O"],"a7a6":[-143,"O-O"],"g8h6":[-125,"O-O"],"d5h5":[-137,"O-O"],"a8c8":[-152,"O-O"],"d5e4":[-153,"O-O"],"a8b8":[-155,"O-O"],"g4d7":[-157,"O-O"],"f7f6":[-159,"O-O"],"g4f5":[-162,"O-O"],"b4a5":[-170,"O-O"],"a7a5":[-171,"O-O"],"c6a5":[-174,"O-O"],"f7f5":[-175,"O-O"],"b7b6":[-177,"O-O"],"g4c8":[-178,"O-O"],"b7b5":[-184,"a4"],"c6d8":[-195,"O-O"],"e8f8":[-197,"O-O"],"g7g6":[-219,"O-O"],"g7g5":[-230,"O-O"],"c6b8":[-255,"O-O"],"e8d8":[-284,"O-O"],"e8e7":[-332,"O-O"],"e8d7":[-332,"O-O"],"c6d4":[-375,"Qxd4"],"d5e6":[-379,"d5"],"g4h3":[-405,"gxh3"],"c6e5":[-434,"dxe5"],"d5f3":[-553,"Bxf3"],"d5d4":[-633,"Nxd4"],"d5a2":[-683,"Rxa2"],"b4d6":[-692,"Nxd5"],"d5e5":[-697,"Nxe5"],"d5c5":[-701,"dxc5"],"d5b3":[-703,"axb3"],"b4f8":[-709,"Nxd5"],"b4e7":[-709,"Nxd5"],"d5b5":[-720,"Bxb5"],"b4a3":[-720,"Nxd5"],"d5c4":[-732,"Bxc4"],"d5g5":[-738,"Bxg5"],"b4c5":[-756,"Nxd5"]},
+"r3k1nr/ppp2ppp/2n5/3q4/1b1P4/2N2B2/PP3PPP/R1BQK2R b KQkq":{"d5c4":[3,"Bxc6+"],"d5a5":[-84,"O-O"],"d5d7":[-90,"O-O"],"d5e6":[-136,"Be3"],"d5b5":[-146,"Bd2"],"d5d6":[-153,"O-O"],"d5f5":[-177,"O-O"],"d5d8":[-157,"Qa4"],"b4c3":[-169,"bxc3"],"g8f6":[-547,"Bxd5"],"d5f3":[-551,"Qxf3"],"g8e7":[-560,"Bxd5"],"e8c8":[-578,"Bxd5"],"a8d8":[-587,"Bxd5"],"c6e7":[-603,"Bxd5"],"d5a2":[-686,"Rxa2"],"h7h5":[-692,"Bxd5"],"d5c5":[-692,"dxc5"],"a7a5":[-697,"Bxd5"],"h7h6":[-697,"Bxd5"],"g8h6":[-701,"Bxd5"],"a8c8":[-702,"Bxd5"],"a7a6":[-710,"Bxd5"],"d5e4":[-715,"Bxe4"],"d5e5":[-715,"dxe5"],"b4a5":[-719,"Bxd5"],"a8b8":[-719,"Bxd5"],"f7f5":[-721,"Bxd5"],"d5b3":[-724,"axb3"],"d5h5":[-724,"Bxh5"],"e8f8":[-725,"Bxd5"],"f7f6":[-727,"Bxd5"],"b4d6":[-728,"Bxd5"],"g7g6":[-733,"Bxd5"],"d5d4":[-733,"Bxc6+"],"g7g5":[-739,"Bxd5"],"c6a5":[-744,"Bxd5"],"c6d4":[-747,"Bxd5"],"e8e7":[-752,"Bxd5"],"c6d8":[-758,"Bxd5"],"b4e7":[-761,"Nxd5"],"b7b6":[-762,"Bxd5"],"b7b5":[-763,"Bxd5"],"d5g5":[-768,"Bxg5"],"e8d7":[-784,"Bxd5"],"b4f8":[-785,"Bxd5"],"c6b8":[-792,"Bxd5"],"b4a3":[-797,"Nxd5"],"c6e5":[-802,"Bxd5"],"b4c5":[-806,"Bxd5"],"e8d8":[-825,"Bxd5"]},
+"r1bqk1nr/pppp1ppp/2n5/2b5/3NP3/2N5/PPP2PPP/R1BQKB1R b KQkq":{"c5d4":[360,"Nd5"],"c6d4":[320,"Bc4"],"g8f6":[-53,"Nxc6"],"d8f6":[-71,"Nf3"],"d8h4":[-75,"g3"],"d7d6":[-77,"Be3"],"c5b4":[-79,"Nxc6"],"g8e7":[-91,"Be3"],"c5b6":[-94,"Nf5"],"a7a6":[-103,"Be3"],"b7b6":[-111,"Be3"],"h7h5":[-117,"Be3"],"h7h6":[-122,"Be3"],"g8h6":[-127,"Nb3"],"c6e5":[-132,"f4"],"a7a5":[-120,"Ndb5"],"c5e7":[-121,"Nf5"],"c5d6":[-142,"Be3"],"e8f8":[-146,"Nb3"],"d7d5":[-149,"Nb3"],"a8b8":[-154,"Be3"],"c6e7":[-159,"Bg5"],"c6a5":[-160,"Nf5"],"c5f8":[-169,"Bc4"],"g7g6":[-169,"Be3"],"d8e7":[-185,"Nf5"],"c6b8":[-186,"Nf5"],"c6b4":[-196,"Nf5"],"e8e7":[-232,"Be3"],"b7b5":[-242,"Be3"],"g7g5":[-263,"Be3"],"f7f5":[-313,"Nxf5"],"f7f6":[-599,"Qh5+"],"c5a3":[-614,"bxa3"],"d8g5":[-698,"Bxg5"]},
+"r1bqk1nr/pppp1ppp/2n5/8/2BbP3/2N5/PPP2PPP/R1BQK2R b KQkq":{"d4c3":[457,"bxc3"],"d8f6":[419,"O-O"],"d8h4":[382,"O-O"],"h7h6":[378,"Nd5"],"d7d6":[396,"Nd5"],"g8f6":[394,"Nd5"],"d8e7":[393,"Nd5"],"d4f6":[378,"Nd5"],"a7a6":[374,"Nd5"],"h7h5":[362,"Nd5"],"a7a5":[351,"Nd5"],"g8e7":[351,"O-O"],"e8f8":[350,"Nd5"],"d4b6":[348,"Nd5"],"a8b8":[327,"Nd5"],"g8h6":[320,"Nd5"],"d4e5":[314,"Nd5"],"g7g6":[309,"Nd5"],"b7b5":[305,"Nxb5"],"b7b6":[272,"Nd5"],"d7d5":[272,"Nxd5"],"g7g5":[267,"O-O"],"c6b4":[264,"O-O"],"f7f6":[259,"Nd5"],"e8e7":[258,"Bg5+"],"f7f5":[232,"O-O"],"d4c5":[206,"Qh5"],"d4f2":[85,"Kxf2"],"c6e5":[-141,"Qxd4"],"c6a5":[-149,"Qxd4"],"d4e3":[-161,"Bxe3"],"c6e7":[-218,"Qxd4"],"c6b8":[-230,"Qxd4"],"d8g5":[-623,"Bxg5"]},
+"r1bqk2r/pppp1ppp/2n2n2/8/2BbP3/2N5/PPP2PPP/R1BQ1RK1 b kq":{"d4c3":[452,"bxc3"],"e8g8":[426,"Nd5"],"d7d6":[404,"Nd5"],"h7h6":[400,"Nd5"],"a7a5":[350,"Bg5"],"d4c5":[341,"Nd5"],"a7a6":[340,"Nd5"],"d4b6":[339,"Bg5"],"b7b5":[322,"Nxb5"],"e8f8":[317,"Nd5"],"h7h5":[291,"Nd5"],"f6g8":[283,"e5"],"d4e5":[280,"Nd5"],"a8b8":[266,"Nd5"],"d7d5":[256,"Nxd5"],"h8g8":[252,"Nd5"],"b7b6":[224,"Nd5"],"d8e7":[222,"Nd5"],"e8e7":[217,"Nd5+"],"g7g6":[202,"Nd5"],"f6g4":[197,"Qxg4"],"h8f8":[175,"e5"],"g7g5":[138,"Bxg5"],"f6e4":[124,"Nxe4"],"d4f2":[-67,"Rxf2"],"c6e5":[-136,"Qxd4"],"c6b4":[-136,"Qxd4"],"f6h5":[-136,"Qxh5"],"c6a5":[-138,"Qxd4"],"c6b8":[-139,"Qxd4"],"d4e3":[-150,"Bxe3"],"c6e7":[-150,"Qxd4"],"f6d5":[-423,"exd5"]},
+"r1bqk1nr/pppp1ppp/2n5/2b5/2BNP3/8/PPP2PPP/RNBQK2R b KQkq":{"c5d4":[442,"c3"],"c6d4":[252,"Bxf7+"],"d8h4":[187,"c3"],"d8e7":[91,"Nf3"],"d7d5":[22,"Bb5"],"d8f6":[5,""],"d7d6":[-5,"Nxc6"],"c6e5":[-13,"Bb3"],"g8f6":[-22,"Nxc6"],"c5b6":[-30,"Nf5"],"h7h5":[-44,"Be3"],"g8h6":[-74,"Nb3"],"b7b6":[-81,"Nb3"],"c5e7":[-94,"Nc3"],"g7g6":[-97,"Be3"],"c5d6":[-121,"O-O"],"e8f8":[-128,"Be3"],"g7g5":[-146,"Nb3"],"f7f5":[-163,"Nxf5"],"c5b4":[-166,"c3"],"c5f8":[-170,"Nxc6"],"g8e7":[-184,"Bxf7+"],"a7a5":[-185,"Bxf7+"],"a7a6":[-193,"Bxf7+"],"h7h6":[-199,"Bxf7+"],"c6b4":[-203,"Bxf7+"],"c6e7":[-222,"Bxf7+"],"a8b8":[-222,"Bxf7+"],"b7b5":[-224,"Bxf7+"],"c6b8":[-289,"Bxf7+"],"e8e7":[-321,"Qh5"],"c6a5":[-349,"Bxf7+"],"f7f6":[-585,"Nxc6"],"c5a3":[-619,"Nxa3"],"d8g5":[-660,"Bxg5"]},
+"r1bqk1nr/pppp1ppp/2n5/8/2BbP3/8/PPP2PPP/RNBQ1RK1 b kq":{"d7d6":[445,"Kh1"],"g8f6":[417,"Nc3"],"g8e7":[415,"a4"],"h7h6":[393,"a4"],"a7a6":[377,"a4"],"d4f6":[391,"f4"],"d8e7":[390,"Bb5"],"a7a5":[382,"a4"],"d4e5":[381,"Nd2"],"h7h5":[380,"c3"],"d8f6":[375,"Nd2"],"a8b8":[371,"a4"],"g8h6":[369,"Nc3"],"d4b6":[352,"Nc3"],"b7b5":[350,"Bxb5"],"d8h4":[336,"Nd2"],"e8f8":[336,"a4"],"b7b6":[325,"c3"],"g7g6":[314,"Nc3"],"g7g5":[255,"e5"],"e8e7":[249,"Qh5"],"f7f6":[242,"c3"],"d4c5":[236,"Qh5"],"f7f5":[217,"exf5"],"d7d5":[-50,"exd5"],"d4f2":[-61,"Rxf2"],"c6e5":[-102,"Qxd4"],"c6a5":[-105,"Qxd4"],"d4e3":[-126,"Bxe3"],"d4b2":[-158,"Bxb2"],"d4c3":[-165,"Nxc3"],"c6b8":[-235,"Qxd4"],"c6b4":[-236,"Qxd4"],"c6e7":[-238,"Qxd4"],"d8g5":[-604,"Bxg5"]},
+"r1bqk2r/pppp1ppp/2n2n2/8/2BbP3/2P5/PP3PPP/RNBQ1RK1 b kq":{"d4b6":[467,"Bg5"],"d4c5":[442,"b4"],"d4e5":[169,"f4"],"b7b5":[129,"Bxf7+"],"d4f2":[75,"Rxf2"],"f6e4":[47,"cxd4"],"e8g8":[45,"cxd4"],"d7d5":[12,"exd5"],"c6e5":[-27,"Qxd4"],"c6a5":[-29,"Qxd4"],"d7d6":[-31,"cxd4"],"d4c3":[-69,"Nxc3"],"c6e7":[-73,"Qxd4"],"d4e3":[-73,"Bxe3"],"h7h6":[-78,"cxd4"],"e8f8":[-99,"cxd4"],"a7a5":[-100,"cxd4"],"a7a6":[-108,"cxd4"],"a8b8":[-119,"cxd4"],"h7h5":[-133,"cxd4"],"b7b6":[-156,"cxd4"],"c6b8":[-170,"cxd4"],"f6g8":[-179,"cxd4"],"d8e7":[-179,"cxd4"],"g7g6":[-199,"cxd4"],"f6g4":[-200,"cxd4"],"c6b4":[-202,"cxb4"],"e8e7":[-265,"cxd4"],"h8g8":[-284,"cxd4"],"g7g5":[-285,"cxd4"],"h8f8":[-299,"cxd4"],"f6h5":[-434,"Qxh5"],"f6d5":[-450,"exd5"]},
+"r1b1k1nr/Nppp1ppp/5q2/2b5/4P3/8/PPP2PPP/RNBQKB1R b KQkq":{"f6f2":[9999,""],"c5f2":[179,"Kd2"],"c5a7":[-73,"Qf3"],"g8e7":[-105,"Qf3"],"c7c6":[-122,"Be3"],"a8a7":[-126,"Qf3"],"b7b6":[-130,"Qf3"],"d7d5":[-134,"Qf3"],"e8d8":[-137,"Qd2"],"c5b4":[-137,"Nd2"],"h7h6":[-138,"Qe2"],"c5d4":[-141,"Qf3"],"d7d6":[-151,"Qe2"],"h7h5":[-168,"Qe2"],"c5b6":[-176,"Qe2"],"g7g6":[-179,"Qe2"],"e8f8":[-182,"Qe2"],"f6h4":[-189,"Qe2"],"g8h6":[-201,"Qf3"],"g7g5":[-229,"Qe2"],"b7b5":[-233,"Qf3"],"f6b6":[-325,"Nxc8"],"a8b8":[-393,"Be3"],"f6e5":[-401,"Nxc8"],"f6g6":[-449,"Nxc8"],"f6e7":[-469,"Nxc8"],"f6e6":[-507,"Nb5"],"e8e7":[-548,"Nxc8+"],"f6d8":[-557,"Nxc8"],"c5d6":[-564,"Nxc8"],"c5e7":[-566,"Nxc8"],"c5f8":[-568,"Nb5"],"f6d4":[-642,"Qxd4"],"f6d6":[-654,"Qxd6"],"c5a3":[-667,"Nxa3"],"f6c6":[-742,"Nxc6"],"c5e3":[-758,"Bxe3"],"f6f5":[-806,"exf5"],"f6a6":[-820,"Bxa6"],"f6h6":[-825,"Bxh6"],"f6f3":[-848,"Qxf3"],"f6g5":[-853,"Bxg5"],"f6f4":[-857,"Bxf4"],"f6c3":[-884,"Nxc3"],"f6b2":[-966,"Bxb2"]},
+"r1b1k1nr/pppp1ppp/2n2q2/1Nb5/4P3/4B3/PPP2PPP/RN1QKB1R b KQkq":{"c5e3":[50,"fxe3"],"c5b4":[-117,"c3"],"f6b2":[-296,"Bxc5"],"c5d6":[-367,"Nxd6+"],"c5b6":[-370,"Bxb6"],"a7a6":[-390,"Nxc7+"],"b7b6":[-403,"Bxc5"],"f6e5":[-415,"Bxc5"],"d7d6":[-439,"Bxc5"],"f6e7":[-444,"Bxc5"],"c6b4":[-472,"Bxc5"],"g8e7":[-491,"Bxc5"],"c5f8":[-511,"Nxc7+"],"c5e7":[-502,"Nxc7+"],"a8b8":[-527,"Bxc5"],"h7h6":[-528,"Bxc5"],"d7d5":[-542,"Bxc5"],"h7h5":[-542,"Bxc5"],"f6g6":[-544,"Bxc5"],"f6h4":[-551,"Bxc5"],"e8d8":[-560,"Bxc5"],"f6d8":[-560,"Bxc5"],"g7g5":[-566,"Bxc5"],"g7g6":[-568,"Bxc5"],"c6d4":[-573,"Bxd4"],"a7a5":[-579,"Bxc5"],"g8h6":[-582,"Bxc5"],"c6e7":[-585,"Bxc5"],"c5d4":[-605,"Nxd4"],"e8e7":[-625,"Bxc5+"],"c6a5":[-628,"Bxc5"],"e8f8":[-633,"Bxc5+"],"f6d6":[-637,"Nxd6+"],"c6e5":[-644,"Bxc5"],"c6b8":[-669,"Bxc5"],"c5a3":[-680,"N1xa3"],"f6f2":[-728,"Bxf2"],"f6d4":[-775,"Nxd4"],"f6h6":[-819,"Bxh6"],"c6d8":[-821,"Nxc7+"],"f6g5":[-838,"Bxg5"],"f6f5":[-852,"exf5"],"f6e6":[-911,"Nxc7+"],"f6c3":[-911,"N1xc3"],"f6f3":[-920,"Qxf3"],"f6f4":[-941,"Bxf4"]},
+"r1b1k1nr/pppp1ppp/2n2q2/1N6/4P3/4P3/PPP3PP/RN1QKB1R b KQkq":{"f6h4":[29,"g3"],"f6e5":[16,"Nd2"],"f6d8":[-4,"Qg4"],"e8d8":[-37,"N1c3"],"e8f8":[-165,"Nxc7"],"f6b2":[-183,"N1c3"],"a8b8":[-197,"Nxc7+"],"e8e7":[-244,"N1c3"],"c6b4":[-245,"Nxc7+"],"b7b6":[-286,"Nxc7+"],"f6g5":[-313,"Nxc7+"],"g8h6":[-314,"Nxc7+"],"f6e7":[-318,"Nxc7+"],"h7h5":[-325,"Nxc7+"],"f6h6":[-332,"Nxc7+"],"d7d6":[-335,"Nxc7+"],"h7h6":[-336,"Nxc7+"],"d7d5":[-344,"Nxc7+"],"g7g6":[-344,"Nxc7+"],"c6e5":[-356,"Nxc7+"],"c6e7":[-372,"Nxc7+"],"g8e7":[-382,"Nxc7+"],"c6a5":[-409,"Nxc7+"],"f6g6":[-444,"Nxc7+"],"g7g5":[-425,"Nxc7+"],"a7a6":[-436,"Nxc7+"],"a7a5":[-452,"Nxc7+"],"c6d8":[-494,"Nxc7+"],"c6b8":[-525,"Nxc7+"],"c6d4":[-574,"Qxd4"],"f6e6":[-627,"Nxc7+"],"f6d6":[-689,"Nxd6+"],"f6f1":[-707,"Rxf1"],"f6f2":[-789,"Kxf2"],"f6f5":[-839,"exf5"],"f6f4":[-866,"exf4"],"f6d4":[-870,"exd4"],"f6f3":[-875,"Qxf3"],"f6c3":[-897,"N1xc3"]},
+"r1b1k1nr/pppp1ppp/2n5/1N6/4P2q/4P1P1/PPP4P/RN1QKB1R b KQkq":{"h4e4":[47,"Nxc7+"],"h4d8":[11,"Qg4"],"h4e7":[-216,"Nxc7+"],"h4g5":[-339,"Nxc7+"],"h4h6":[-339,"Nxc7+"],"h4f6":[-340,"Nxc7+"],"a7a6":[-703,"Nxc7+"],"e8d8":[-710,"gxh4"],"g8f6":[-740,"gxh4"],"d7d6":[-747,"gxh4"],"g8e7":[-762,"gxh4"],"g7g6":[-787,"gxh4"],"h7h5":[-789,"gxh4"],"e8e7":[-790,"gxh4"],"f7f5":[-796,"gxh4"],"f7f6":[-797,"gxh4"],"h7h6":[-798,"gxh4"],"g7g5":[-803,"gxh4"],"h4h3":[-825,"Bxh3"],"b7b6":[-829,"gxh4"],"g8h6":[-834,"gxh4"],"a8b8":[-834,"gxh4"],"a7a5":[-844,"gxh4"],"c6b4":[-847,"gxh4"],"c6e5":[-875,"gxh4"],"c6e7":[-846,"gxh4"],"e8f8":[-847,"gxh4"],"h4h2":[-857,"Rxh2"],"c6a5":[-871,"gxh4"],"h4f4":[-884,"exf4"],"h4h5":[-896,"Qxh5"],"h4g4":[-896,"Nxc7+"],"h4g3":[-897,"hxg3"],"c6b8":[-907,"gxh4"],"d7d5":[-915,"gxh4"],"c6d4":[-948,"Nxc7+"],"c6d8":[-997,"Nxc7+"]},
+"r1b1k1nr/ppNp1ppp/2n5/8/4q3/4P1P1/PPP4P/RN1QKB1R b KQkq":{"e8d8":[94,"Nxa8"],"e8f8":[18,""],"e8e7":[-47,"Nd5+"]},
+"N1bk2nr/pp1p1ppp/2n5/8/4q3/4P1P1/PPP4P/RN1QKB1R b KQ":{"e4h1":[54,"Qd6"],"g8f6":[51,"Qd6"],"g8e7":[-84,"Qd6"],"d7d5":[-146,"Nc3"],"h7h5":[-148,"Qd6"],"h7h6":[-152,"Qd6"],"f7f6":[-213,"Nc3"],"b7b6":[-205,"Nc3"],"c6e7":[-214,"Qd6"],"b7b5":[-238,"Qd6"],"c6b4":[-252,"Na3"],"f7f5":[-259,"Qd6"],"g8h6":[-271,"Nc3"],"e4e3":[-277,"Be2"],"g7g5":[-280,"Qd6"],"g7g6":[-284,"Qd6"],"d8e7":[-318,"Rg1"],"c6e5":[-328,"Qd6"],"e4b4":[-333,"Nc3"],"d8e8":[-383,"Rg1"],"a7a5":[-385,"Nc3"],"a7a6":[-392,"Qd6"],"e4e5":[-403,"Nc3"],"e4e6":[-423,"Qd2"],"e4e7":[-435,"Qd2"],"c6a5":[-437,"Nc3"],"e4g6":[-451,"Qd2"],"c6b8":[-468,"Nc3"],"e4f5":[-484,"Nc3"],"e4e8":[-502,"Qd2"],"e4a4":[-537,"Nc3"],"d7d6":[-561,"Qxd6+"],"c6d4":[-638,"Qxd4"],"e4c2":[-893,"Qxc2"],"e4d4":[-956,"exd4"],"e4h4":[-993,"gxh4"],"e4f4":[-1020,"gxf4"],"e4c4":[-1028,"Bxc4"],"e4f3":[-1047,"Qxf3"],"e4d3":[-1047,"Qxd3"],"e4d5":[-1049,"Qxd5"],"e4g2":[-1087,"Bxg2"],"e4g4":[-1125,"Qxg4"]},
+"r1b1k1nr/pppp1ppp/2N2q2/2b5/4P3/4B3/PPP2PPP/RN1QKB1R b KQkq":{"c5e3":[72,"fxe3"],"f6c6":[-54,"Bxc5"],"f6b2":[-376,"Bxc5"],"b7b6":[-444,"Nd4"],"c5b6":[-444,"Nd4"],"d7c6":[-474,"Bxc5"],"d7d6":[-506,"Nd4"],"f6g6":[-512,"Bxc5"],"f6e6":[-522,"Bxc5"],"f6h4":[-524,"Bxc5"],"f6d6":[-540,"Qxd6"],"b7b5":[-550,"Bxc5"],"g8e7":[-565,"Bxc5"],"h7h5":[-536,"Bxc5"],"a8b8":[-549,"Bxc5"],"c5d6":[-556,"Nd4"],"a7a6":[-560,"Bxc5"],"a7a5":[-560,"Bxc5"],"b7c6":[-567,"Bxc5"],"g8h6":[-569,"Bxc5"],"d7d5":[-575,"Bxc5"],"c5e7":[-577,"Nxe7"],"h7h6":[-578,"Bxc5"],"c5f8":[-594,"Nd4"],"c5a3":[-601,"Nxa3"],"f6f2":[-620,"Bxf2"],"g7g6":[-628,"Bxc5"],"g7g5":[-634,"Bxc5"],"e8f8":[-685,"Bxc5+"],"f6h6":[-688,"Bxh6"],"c5b4":[-695,"Nxb4"],"f6g5":[-753,"Bxg5"],"f6f4":[-765,"Bxf4"],"f6f5":[-789,"exf5"],"f6e7":[-815,"Nxe7"],"c5d4":[-816,"Nxd4"],"f6f3":[-832,"Qxf3"],"f6c3":[-866,"Nxc3"],"f6d8":[-866,"Nxd8"],"f6e5":[-920,"Nxe5"],"f6d4":[-979,"Nxd4"]},
+"r1b1k1nr/pppp1ppp/2N2q2/8/4P3/4P3/PPP3PP/RN1QKB1R b KQkq":{"f6b2":[117,"Qd4"],"f6h4":[84,"g3"],"d7c6":[72,"Qd4"],"b7c6":[38,"Qd4"],"f6c6":[-43,"Qd4"],"d7d5":[-94,"Qxd5"],"b7b5":[-370,"Nd4"],"f6g5":[-391,"Nd4"],"d7d6":[-393,"Nd4"],"f6h6":[-393,"Nd4"],"a7a6":[-406,"Nd4"],"f6e6":[-419,"Nd4"],"h7h5":[-420,"Nd4"],"h7h6":[-426,"Nd4"],"b7b6":[-428,"Nd4"],"a7a5":[-431,"Nd4"],"e8f8":[-433,"Nd4"],"g7g6":[-434,"Nd4"],"g8h6":[-434,"Nd4"],"f6g6":[-439,"Nd4"],"g8e7":[-453,"Nxe7"],"a8b8":[-496,"Nxb8"],"g7g5":[-560,"Nd4"],"f6f1":[-594,"Rxf1"],"f6d6":[-623,"Qxd6"],"f6f2":[-662,"Kxf2"],"f6c3":[-693,"Nxc3"],"f6e7":[-721,"Nxe7"],"f6f5":[-731,"exf5"],"f6f4":[-747,"exf4"],"f6f3":[-798,"gxf3"],"f6d8":[-830,"Nxd8"],"f6e5":[-884,"Nxe5"],"f6d4":[-984,"Nxd4"]},
+"r1b1k1nr/pppp1ppp/2N5/8/4P2q/4P1P1/PPP4P/RN1QKB1R b KQkq":{"h4e4":[77,"Qd4"],"h4h6":[-354,"Nd4"],"h4g5":[-373,"Nd4"],"h4f6":[-429,"Nd4"],"h4h2":[-665,"Rxh2"],"h4g3":[-668,"hxg3"],"d7c6":[-692,"gxh4"],"a7a6":[-700,"gxh4"],"g8f6":[-706,"gxh4"],"h7h5":[-707,"gxh4"],"g8e7":[-712,"gxh4"],"h4e7":[-713,"Nxe7"],"g8h6":[-714,"gxh4"],"b7c6":[-714,"gxh4"],"h7h6":[-720,"gxh4"],"b7b6":[-742,"gxh4"],"d7d6":[-743,"gxh4"],"a7a5":[-748,"gxh4"],"a8b8":[-753,"gxh4"],"b7b5":[-756,"gxh4"],"f7f6":[-765,"gxh4"],"h4h3":[-771,"Bxh3"],"d7d5":[-783,"gxh4"],"e8f8":[-785,"gxh4"],"g7g6":[-793,"gxh4"],"h4f4":[-829,"gxf4"],"h4d8":[-838,"Nxd8"],"f7f5":[-852,"gxh4"],"h4h5":[-861,"Qxh5"],"g7g5":[-888,"gxh4"],"h4g4":[-939,"Qxg4"]},
+"r1bqk1nr/pppp1ppp/2n5/2b2N2/4P3/8/PPP2PPP/RNBQKB1R b KQkq":{"d7d5":[40,"Nxg7+"],"d7d6":[15,"Nxg7+"],"d8f6":[-17,"Nc3"],"g7g6":[-36,"Be3"],"e8f8":[-65,"Be3"],"h7h5":[-87,"Nc3"],"h7h6":[-99,"Nc3"],"a7a6":[-100,"Nxg7+"],"c5f8":[-106,"Nc3"],"a8b8":[-114,"Nxg7+"],"a7a5":[-118,"Nxg7+"],"c6e5":[-119,"Nxg7+"],"b7b6":[-121,"Nxg7+"],"c5b4":[-124,"Bd2"],"c5b6":[-141,"Nxg7+"],"g8f6":[-153,"Nxg7+"],"c6b4":[-171,"Nxg7+"],"g7g5":[-179,"h4"],"c6a5":[-195,"Nxg7+"],"f7f6":[-205,"Nxg7+"],"c6b8":[-206,"Nxg7+"],"b7b5":[-242,"Bxb5"],"c5e7":[-275,"Nxg7+"],"c6e7":[-310,"Nxg7+"],"c5d6":[-352,"Nxd6+"],"c5f2":[-381,"Kxf2"],"c6d4":[-442,"Nxd4"],"g8e7":[-449,"Nxg7+"],"g8h6":[-540,"Nxg7+"],"c5d4":[-577,"Nxd4"],"c5e3":[-623,"Bxe3"],"c5a3":[-626,"Nxa3"],"d8e7":[-637,"Nxe7"],"d8h4":[-694,"Nxh4"],"d8g5":[-798,"Bxg5"]},
+"r1bqk1nr/ppp2pNp/2n5/2bp4/4P3/8/PPP2PPP/RNBQKB1R b KQkq":{"e8f8":[53,"Nh5"],"e8e7":[-229,"Nc3"],"e8d7":[-436,"Qxd5+"]},
+"r1bq1knr/ppp2p1p/2n5/2bp3N/4P3/8/PPP2PPP/RNBQKB1R b KQ":{"d8h4":[47,"Ng3"],"c6e5":[-97,"h3"],"c8e6":[-135,"Nf4"],"d8e7":[-148,"Be2"],"g8f6":[-160,"Bh6+"],"h7h6":[-145,"Qxd5"],"d8d7":[-173,"exd5"],"c5d4":[-192,"c3"],"d5e4":[-193,"Qxd8+"],"c5b6":[-208,"Nc3"],"d8d6":[-217,"Nc3"],"c6d4":[-224,"Nc3"],"f7f5":[-228,"Qxd5"],"a7a5":[-230,"Nc3"],"d5d4":[-234,"Bd3"],"a7a6":[-234,"Nc3"],"c5b4":[-235,"Nc3"],"f7f6":[-237,"Nc3"],"b7b6":[-241,"Nc3"],"c8d7":[-242,"Qxd5"],"c5d6":[-251,"exd5"],"c8f5":[-255,"exf5"],"a8b8":[-260,"Nc3"],"c6b4":[-261,"Nc3"],"c5e7":[-285,"exd5"],"d8e8":[-289,"Qxd5"],"f8e8":[-294,"Nc3"],"b7b5":[-307,"Nc3"],"c6b8":[-314,"Nc3"],"c6a5":[-325,"Nc3"],"f8e7":[-342,"exd5"],"c8h3":[-344,"gxh3"],"c6e7":[-348,"Nc3"],"c5f2":[-388,"Kxf2"],"c8g4":[-561,"Qxg4"],"d8f6":[-570,"Nxf6"],"c5a3":[-634,"Nxa3"],"c5e3":[-641,"Bxe3"],"g8h6":[-674,"Bxh6+"],"d8g5":[-897,"Bxg5"],"g8e7":[-9999,"Bh6+"]},
+"r1b2knr/ppp2p1p/2n5/2bp4/4P2q/6N1/PPP2PPP/RNBQKB1R b KQ":{"g8f6":[76,"Be2"],"d5e4":[15,"Qd5"],"c8e6":[-67,"Nd2"],"h7h5":[-80,"Qxd5"],"h4f6":[-80,"Qd2"],"h7h6":[-116,"Qxd5"],"c6e5":[-128,"Qxd5"],"c5b6":[-143,"Qxd5"],"g8e7":[-151,"Qd2"],"b7b6":[-162,"Qxd5"],"c5d4":[-174,"c3"],"h4e7":[-182,"Nc3"],"c6e7":[-197,"Qd2"],"a7a6":[-200,"Qxd5"],"d5d4":[-204,"Nd2"],"c5b4":[-211,"c3"],"c8g4":[-225,"Qxd5"],"c5d6":[-225,"Qxd5"],"a7a5":[-229,"Qxd5"],"c8d7":[-236,"Qxd5"],"a8b8":[-257,"Qxd5"],"f7f6":[-268,"Qxd5"],"h4d8":[-274,"exd5"],"c6b4":[-287,"a3"],"h4g4":[-289,"Be2"],"c6d8":[-292,"Qxd5"],"c8f5":[-292,"Qxd5"],"f7f5":[-304,"Qxd5"],"c5e7":[-307,"exd5"],"c6d4":[-318,"Be3"],"c6b8":[-321,"Qxd5"],"f8g7":[-322,"Qxd5"],"g8h6":[-327,"Qxd5"],"c6a5":[-327,"Qxd5"],"f8e8":[-336,"Qxd5"],"c8h3":[-336,"gxh3"],"c5f2":[-422,"Kxf2"],"b7b5":[-489,"Qxd5"],"f8e7":[-511,"Qxd5"],"c5a3":[-555,"Nxa3"],"h4h6":[-625,"Bxh6+"],"h4g3":[-635,"hxg3"],"h4e4":[-638,"Nxe4"],"c5e3":[-683,"Bxe3"],"h4h2":[-834,"Rxh2"],"h4h3":[-836,"gxh3"],"h4g5":[-870,"Bxg5"],"h4f4":[-897,"Bxf4"],"h4h5":[-925,"Qxh5"]},
+"r1bqkbnr/pppp1ppp/2n5/4P3/3p4/5N2/PPP2PPP/RNBQKB1R b KQkq":{"d7d6":[91,"Bb5"],"f8b4":[75,"Bd2"],"d8e7":[67,"Be2"],"f8c5":[66,"c3"],"g8e7":[57,"Bc4"],"a7a6":[52,"Nxd4"],"d7d5":[41,"Bb5"],"f7f6":[40,"Nxd4"],"f8e7":[29,"Bf4"],"h7h6":[27,"Nxd4"],"g7g6":[27,"Bb5"],"a7a5":[5,"Bb5"],"h7h5":[0,"Bb5"],"g8h6":[0,"Nxd4"],"a8b8":[-20,"Nxd4"],"b7b6":[-42,"Bc4"],"d4d3":[-47,"Bxd3"],"c6a5":[-93,"Qxd4"],"b7b5":[-95,"Bxb5"],"c6b8":[-95,"Qxd4"],"f7f5":[-99,"Bc4"],"c6b4":[-102,"c3"],"e8e7":[-103,"c3"],"c6e7":[-119,"Qxd4"],"g7g5":[-175,"Bxg5"],"c6e5":[-271,"Nxe5"],"g8f6":[-329,"exf6"],"f8a3":[-483,"Nxa3"],"f8d6":[-574,"exd6"],"d8h4":[-673,"Nxh4"],"d8f6":[-699,"exf6"],"d8g5":[-747,"Nxg5"]},
+"r1bqkbnr/ppp2ppp/2nP4/8/3p4/5N2/PPP2PPP/RNBQKB1R b KQkq":{"f8d6":[132,"Be2"],"d8d6":[126,"Bd3"],"g8f6":[58,"dxc7"],"c8g4":[49,"Be2"],"c8e6":[28,"Bb5"],"a7a6":[28,"dxc7"],"c8f5":[15,"dxc7"],"c8d7":[11,"dxc7"],"h7h5":[-6,"Bb5"],"c7d6":[-15,"Nxd4"],"g7g6":[-21,"Bb5"],"h7h6":[-21,"dxc7"],"a8b8":[-37,"dxc7"],"g8h6":[-37,"dxc7"],"d8d7":[-37,"dxc7"],"d8f6":[-66,"dxc7"],"b7b6":[-67,"dxc7"],"a7a5":[-68,"dxc7"],"d4d3":[-91,"dxc7"],"f7f6":[-110,"dxc7"],"f7f5":[-117,"Qe2+"],"g7g5":[-123,"Nxd4"],"e8d7":[-136,"dxc7"],"c6a5":[-164,"Qe2+"],"c6b8":[-281,"Qe2+"],"c8h3":[-324,"gxh3"],"c6b4":[-324,"Qe2+"],"g8e7":[-330,"dxe7"],"c6e5":[-369,"Nxe5"],"f8e7":[-384,"dxe7"],"b7b5":[-432,"Bxb5"],"c6e7":[-482,"dxe7"],"d8h4":[-670,"Nxh4"],"d8e7":[-707,"dxe7"],"d8g5":[-799,"Nxg5"]},
+"r1bqk1nr/ppp2ppp/2nb4/8/3N4/8/PPP2PPP/RNBQKB1R b KQkq":{"d6b4":[191,"c3"],"g8e7":[82,"Nb5"],"d8e7":[58,"Be2"],"c6d4":[72,"Qxd4"],"c8d7":[65,"Bb5"],"g8f6":[34,"Nxc6"],"d8d7":[4,"Bb5"],"a8b8":[1,"Be2"],"d8h4":[-4,"Nxc6"],"a7a5":[-7,"Nb5"],"d6e5":[-7,"Nxc6"],"h7h5":[-12,"Nxc6"],"d8f6":[-12,"Nxc6"],"h7h6":[-15,"Nxc6"],"d6c5":[-17,"Qe2+"],"c6e5":[-21,"Nb5"],"c6b4":[-21,"a3"],"c6e7":[-23,"Nb5"],"c6a5":[-36,"Bd2"],"g8h6":[-42,"Qe2+"],"a7a6":[-42,"Nxc6"],"d6e7":[-44,"Bb5"],"c6b8":[-51,"Nb5"],"f7f5":[-53,"Qe2+"],"e8f8":[-53,"Nxc6"],"c8e6":[-58,"Nxe6"],"d6f8":[-58,"Bb5"],"g7g6":[-64,"Nxc6"],"e8e7":[-96,"Nc3"],"f7f6":[-107,"Nxc6"],"g7g5":[-125,"Nxc6"],"e8d7":[-135,"Bb5"],"d6f4":[-151,"Bxf4"],"d6g3":[-153,"Qe2+"],"c8g4":[-243,"Qxg4"],"b7b6":[-336,"Nxc6"],"d6h2":[-358,"Nxc6"],"c8h3":[-417,"Nxc6"],"d6a3":[-425,"Nxc6"],"b7b5":[-447,"Bxb5"],"c8f5":[-463,"Nxf5"],"d8g5":[-717,"Bxg5"]},
+"r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq":{"d2d4":[39,"exd4"],"f1b5":[27,"a6"],"f1c4":[18,"Nf6"],"b1c3":[13,"Nf6"],"a2a3":[0,"Nf6"],"a2a4":[0,"Nf6"],"h2h3":[-1,"Nf6"],"f1d3":[-8,"Bc5"],"f1e2":[-14,"Nf6"],"g2g3":[-15,"Nf6"],"d2d3":[-17,"Nf6"],"c2c3":[-20,"Nf6"],"d1e2":[-39,"Bc5"],"h2h4":[-45,"Nf6"],"c2c4":[-46,"Bc5"],"b2b3":[-46,"f5"],"b1a3":[-82,"Bxa3"],"f3g1":[-92,"d5"],"b2b4":[-114,"Bxb4"],"g2g4":[-118,"Nf6"],"e1e2":[-120,"d5"],"h1g1":[-120,"Nf6"],"f3e5":[-250,"Nxe5"],"f1a6":[-403,"bxa6"],"f3g5":[-468,"Qxg5"],"f3h4":[-484,"Qxh4"],"f3d4":[-495,"exd4"]},
+"r1bqkbnr/pppp1ppp/2n5/8/3pP3/5N2/PPP2PPP/RNBQKB1R w KQkq":{"f1c4":[15,"Nf6"],"f3d4":[10,"Nf6"],"c2c3":[-15,"d5"],"b1d2":[-43,"Bc5"],"f1b5":[-48,"Bc5"],"a2a3":[-52,"Nf6"],"f1d3":[-58,"Bc5"],"f1e2":[-43,"d5"],"h2h3":[-56,"Bc5"],"c1f4":[-61,"Bb4+"],"d1d3":[-63,"Bc5"],"c1g5":[-64,"Be7"],"e4e5":[-70,"a6"],"a2a4":[-72,"Bc5"],"g2g3":[-87,"Bb4+"],"d1e2":[-101,"Bc5"],"h2h4":[-103,"Nf6"],"c2c4":[-109,"Bb4+"],"b2b3":[-110,"Nf6"],"b1a3":[-118,"Nf6"],"d1d2":[-124,"Nf6"],"f3d2":[-127,"Nf6"],"f3g5":[-137,"d5"],"c1d2":[-139,"Nf6"],"h1g1":[-164,"Nf6"],"g2g4":[-172,"d5"],"f3g1":[-223,"Nf6"],"b2b4":[-238,"Bxb4+"],"e1d2":[-281,"d5"],"e1e2":[-284,"d5"],"f1a6":[-437,"bxa6"],"f3e5":[-464,"Nxe5"],"b1c3":[-468,"dxc3"],"f3h4":[-515,"Qxh4"],"c1h6":[-557,"Nxh6"],"d1d4":[-571,"Nxd4"],"c1e3":[-571,"dxe3"]},
+"r1bqk1nr/pppp1ppp/2n5/2b5/3NP3/8/PPP2PPP/RNBQKB1R w KQkq":{"d4b3":[44,"Bb4+"],"d4c6":[31,"Qf6"],"c1e3":[27,"Qf6"],"d4f3":[-13,"Nf6"],"c2c3":[-58,"Qh4"],"d4b5":[-67,"d6"],"d4f5":[-75,"d5"],"d4e2":[-115,"Nf6"],"b1c3":[-370,"Bxd4"],"d1d3":[-422,"Bxd4"],"a2a4":[-437,"Bxd4"],"f1b5":[-445,"Bxd4"],"b1a3":[-446,"Nxd4"],"b1d2":[-446,"Nxd4"],"d1f3":[-451,"Nxd4"],"f1c4":[-452,"Bxd4"],"d1g4":[-453,"Bxd4"],"c1d2":[-453,"Bxd4"],"f1e2":[-454,"Bxd4"],"f1d3":[-458,"Bxd4"],"d1h5":[-464,"Bxd4"],"f2f4":[-469,"Bxd4"],"d1d2":[-476,"Bxd4"],"c1f4":[-477,"Bxd4"],"d4e6":[-482,"dxe6"],"h2h4":[-483,"Bxd4"],"h2h3":[-485,"Bxd4"],"b2b4":[-487,"Bxd4"],"d1e2":[-494,"Bxd4"],"a2a3":[-494,"Bxd4"],"g2g3":[-497,"Bxd4"],"f1a6":[-506,"Bxd4"],"g2g4":[-510,"Bxd4"],"c2c4":[-510,"Bxd4"],"h1g1":[-513,"Bxd4"],"f2f3":[-519,"Bxd4"],"b2b3":[-522,"Bxd4"],"c1g5":[-528,"Qxg5"],"e4e5":[-541,"Bxd4"],"c1h6":[-569,"Nxh6"],"e1e2":[-592,"Bxd4"],"e1d2":[-603,"Bxd4"]},
+"r1b1k1nr/pppp1ppp/2n2q2/2b5/3NP3/4B3/PPP2PPP/RN1QKB1R w KQkq":{"c2c3":[22,"d6"],"d4b5":[-36,"Bxe3"],"d4c6":[-66,"Bxe3"],"d4f5":[-93,"Qxb2"],"e4e5":[-129,"Qxe5"],"d4e2":[-147,"Bxe3"],"d4b3":[-196,"Bxe3"],"d4f3":[-217,"Bxe3"],"b1c3":[-218,"Bxd4"],"d4e6":[-220,"Bxe3"],"f1d3":[-369,"Bxd4"],"f2f4":[-414,"Bxd4"],"b1a3":[-422,"Bxd4"],"d1e2":[-425,"Bxd4"],"d1h5":[-428,"Bxd4"],"c2c4":[-433,"Bxd4"],"f1b5":[-434,"Bxd4"],"h2h4":[-439,"Bxd4"],"d1c1":[-440,"Bxd4"],"g2g4":[-440,"Bxd4"],"d1g4":[-446,"Bxd4"],"d1d2":[-447,"Bxd4"],"g2g3":[-447,"Bxd4"],"f1c4":[-448,"Bxd4"],"f1e2":[-449,"Bxd4"],"h2h3":[-458,"Bxd4"],"f2f3":[-458,"Bxd4"],"b1d2":[-460,"Bxd4"],"a2a4":[-474,"Bxd4"],"a2a3":[-478,"Bxd4"],"d1d3":[-479,"Bxd4"],"b2b4":[-489,"Bxd4"],"f1a6":[-492,"Bxd4"],"b2b3":[-492,"Bxd4"],"h1g1":[-493,"Bxd4"],"e1e2":[-516,"Bxd4"],"e1d2":[-516,"Bxd4"],"d1f3":[-517,"Bxd4"],"e3g5":[-544,"Qxg5"],"e3c1":[-574,"Bxd4"],"e3d2":[-584,"Qxd4"],"e3f4":[-578,"Bxd4"],"e3h6":[-710,"Nxh6"]},
+"r1b1k2r/ppppnppp/2n2q2/2b5/3NP3/2P1B3/PP3PPP/RN1QKB1R w KQkq":{"f1c4":[25,"d6"],"g2g3":[22,"d5"],"d1d2":[20,"O-O"],"d4c2":[15,"d6"],"f1e2":[15,"d5"],"f1b5":[14,"Bb6"],"d1d3":[-11,"d5"],"h2h4":[-21,"d5"],"f2f4":[-23,"d5"],"b1a3":[-24,"Bxa3"],"b2b4":[-32,"Nxd4"],"d1f3":[-39,"Nxd4"],"b1d2":[-39,"Nxd4"],"d1a4":[-42,"d6"],"h2h3":[-43,"d5"],"f1d3":[-54,"Nxd4"],"d4f5":[-58,"d6"],"a2a3":[-59,"d5"],"d1c2":[-60,"Nxd4"],"a2a4":[-64,"d5"],"d1b3":[-42,"d6"],"f2f3":[-67,"d5"],"g2g4":[-84,"d5"],"d1c1":[-85,"Nxd4"],"d1h5":[-93,"Nxd4"],"h1g1":[-94,"d5"],"d1e2":[-98,"Nxd4"],"b2b3":[-102,"d5"],"d4f3":[-103,"Bxe3"],"d4b5":[-119,"Bxe3"],"d4c6":[-129,"Bxe3"],"d1g4":[-130,"d5"],"d4e2":[-136,"Bxe3"],"e1e2":[-144,"d5"],"e4e5":[-165,"Nxe5"],"e3c1":[-178,"Nxd4"],"e1d2":[-187,"Nxd4"],"d4b3":[-246,"Bxe3"],"e3d2":[-396,"Nxd4"],"d4e6":[-417,"Bxe3"],"f1a6":[-425,"bxa6"],"c3c4":[-473,"Bxd4"],"e3g5":[-568,"Qxg5"],"e3f4":[-572,"Qxf4"],"e3h6":[-573,"Qxh6"]},
+"r1b1k2r/ppppnppp/5q2/2b1n3/2BNP3/2P1B3/PP3PPP/RN1QK2R w KQkq":{"c4e2":[17,"Qg6"],"c4b3":[8,"d6"],"c4b5":[0,"Qg6"],"b1d2":[0,"Nxc4"],"d1b3":[-34,"Nxc4"],"d1e2":[-39,"Nxc4"],"d1a4":[-49,"O-O"],"c4f1":[-50,"d5"],"c4d5":[-77,"Nxd5"],"c4d3":[-77,"d5"],"d1h5":[-105,"Nxc4"],"b2b3":[-191,"Qg6"],"d4c2":[-255,"Nxc4"],"d4f5":[-264,"Nxf5"],"b2b4":[-281,"Nxc4"],"d4b5":[-312,"Bxe3"],"c4f7":[-361,"Nxf7"],"b1a3":[-393,"Bxa3"],"e1g1":[-398,"Nxc4"],"d4e6":[-410,"fxe6"],"h2h4":[-417,"Nxc4"],"c4e6":[-439,"fxe6"],"f2f4":[-484,"Nxc4"],"a2a4":[-484,"Nxc4"],"d1c1":[-486,"Nxc4"],"e3c1":[-487,"Nxc4"],"c4a6":[-490,"Qxa6"],"d4f3":[-499,"Bxe3"],"g2g3":[-508,"Nxc4"],"h1f1":[-509,"Nxc4"],"h2h3":[-517,"Nxc4"],"a2a3":[-521,"Nxc4"],"e3d2":[-524,"Nxc4"],"f2f3":[-532,"Nxc4"],"d1c2":[-535,"Nxc4"],"d4e2":[-543,"Bxe3"],"e3f4":[-546,"Qxf4"],"g2g4":[-551,"Nxc4"],"e3g5":[-555,"Qxg5"],"e3h6":[-557,"Qxh6"],"d4b3":[-570,"Bxe3"],"h1g1":[-573,"Nxc4"],"d1d3":[-575,"Nxd3+"],"d1d2":[-577,"Nxc4"],"e1f1":[-583,"Nxc4"],"d1f3":[-593,"Nxf3+"],"e1d2":[-616,"Nxc4+"],"e1e2":[-632,"Nxc4"],"d4c6":[-669,"Bxe3"],"d1g4":[-716,"Nxg4"]},
+"r1b1k2r/ppppnppp/6q1/2b1n3/3NP3/2P1B3/PP2BPPP/RN1QK2R w KQkq":{"e1g1":[21,"d6"],"b1d2":[-47,"Qxg2"],"g2g3":[-54,"d5"],"e2f3":[-64,"d5"],"e1f1":[-83,"d5"],"h1g1":[-86,"Qxe4"],"f2f3":[-97,"Qxg2"],"d1c2":[-117,"Qxg2"],"e2f1":[-129,"Qxe4"],"b2b4":[-130,"Qxg2"],"d1b3":[-133,"Qxg2"],"g2g4":[-142,"Qxe4"],"h1f1":[-159,"Qxe4"],"c3c4":[-159,"Qxg2"],"d1a4":[-165,"Qxg2"],"h2h4":[-174,"Qxg2"],"f2f4":[-177,"Qxe4"],"d4b5":[-178,"Bxe3"],"h2h3":[-179,"Qxg2"],"a2a4":[-181,"Qxg2"],"a2a3":[-182,"Qxg2"],"e1d2":[-212,"Qxe4"],"d4e6":[-212,"dxe6"],"b1a3":[-217,"Qxg2"],"d1c1":[-240,"Qxg2"],"d1d2":[-244,"Qxg2"],"d4f5":[-244,"Nxf5"],"e3f4":[-245,"Qxg2"],"e2d3":[-256,"Qxg2"],"b2b3":[-258,"Qxg2"],"e2h5":[-261,"Qxg2"],"d4c2":[-263,"Qxg2"],"e3c1":[-288,"Qxg2"],"e3d2":[-288,"Qxg2"],"d4f3":[-299,"Bxe3"],"e2b5":[-304,"Qxg2"],"d4b3":[-440,"Bxe3"],"d4c6":[-449,"Qxc6"],"e3g5":[-485,"Qxg5"],"e3h6":[-549,"Qxh6"],"e2a6":[-552,"Qxa6"],"e2c4":[-555,"Nxc4"],"e2g4":[-576,"Nxg4"],"d1d3":[-624,"Nxd3+"]},
+"r1bqkb1r/pppp1ppp/2n2n2/8/3NP3/8/PPP2PPP/RNBQKB1R w KQkq":{"d4c6":[18,"bxc6"],"b1c3":[5,"Bb4"],"d1d3":[-27,"d5"],"f2f3":[-34,"d5"],"f1c4":[-40,"Nxe4"],"c1e3":[-61,"Nxe4"],"f1b5":[-70,"Nxe4"],"g2g3":[-55,"Nxe4"],"e4e5":[-60,"Qe7"],"c1g5":[-65,"h6"],"d4f3":[-69,"Nxe4"],"f1e2":[-76,"Nxe4"],"d4f5":[-83,"d5"],"d4b5":[-85,"Bb4+"],"c1f4":[-91,"Nxe4"],"c2c3":[-91,"Nxe4"],"d4b3":[-101,"Nxe4"],"h2h3":[-103,"Nxe4"],"h2h4":[-103,"Nxe4"],"a2a3":[-103,"Nxe4"],"a2a4":[-108,"Nxe4"],"d1d2":[-111,"Nxe4"],"g2g4":[-119,"Nxg4"],"b1a3":[-135,"Nxe4"],"d4e2":[-136,"Nxe4"],"b2b3":[-143,"Nxe4"],"h1g1":[-151,"Nxe4"],"c2c4":[-153,"Bb4+"],"f2f4":[-166,"Nxe4"],"b2b4":[-198,"Bxb4+"],"e1e2":[-224,"Bc5"],"f1d3":[-331,"Nxd4"],"c1d2":[-368,"Nxd4"],"c1h6":[-369,"gxh6"],"f1a6":[-395,"bxa6"],"d1e2":[-428,"Nxd4"],"b1d2":[-440,"Nxd4"],"d1f3":[-454,"Nxd4"],"e1d2":[-500,"Nxd4"],"d4e6":[-503,"dxe6"],"d1h5":[-701,"Nxh5"],"d1g4":[-815,"Nxg4"]},
+"r1bqk2r/pppp1ppp/2n2n2/8/1b1NP3/2N5/PPP2PPP/R1BQKB1R w KQkq":{"d4c6":[12,"bxc6"],"f2f3":[-18,"O-O"],"c1g5":[-32,"h6"],"c1e3":[-35,"O-O"],"f1c4":[-38,"Nxe4"],"d1d3":[-39,"O-O"],"a2a3":[-60,"Bxc3+"],"f1b5":[-66,"Nxe4"],"f1e2":[-86,"Nxe4"],"c1f4":[-92,"Nxe4"],"d4f5":[-142,"O-O"],"h2h4":[-142,"Nxe4"],"d4e2":[-152,"Nxe4"],"g2g3":[-153,"Nxe4"],"h2h3":[-164,"Nxe4"],"a1b1":[-167,"Nxe4"],"e4e5":[-169,"Nxe5"],"g2g4":[-171,"Nxe4"],"h1g1":[-176,"Nxe4"],"d4b3":[-181,"Nxe4"],"d1d2":[-182,"Nxe4"],"d4b5":[-196,"a6"],"d4f3":[-206,"Nxe4"],"a2a4":[-202,"Nxe4"],"e1e2":[-205,"O-O"],"f2f4":[-226,"Nxe4"],"c1d2":[-243,"Nxd4"],"f1d3":[-290,"Nxd4"],"f1a6":[-342,"bxa6"],"c1h6":[-387,"gxh6"],"d1f3":[-407,"Nxd4"],"d1e2":[-412,"Nxd4"],"e1d2":[-472,"Nxd4"],"d4e6":[-510,"fxe6"],"d1h5":[-690,"Nxh5"],"d1g4":[-752,"Nxg4"],"b2b3":[-782,"Bxc3+"]},
+"r1bqk2r/p1pp1ppp/2p2n2/8/1b2P3/2N5/PPP2PPP/R1BQKB1R w KQkq":{"f1d3":[21,"d5"],"f1e2":[-5,"O-O"],"c1d2":[-9,"O-O"],"f2f3":[-14,"Qe7"],"d1f3":[-16,"d5"],"a2a3":[-17,"Bxc3+"],"c1g5":[-22,"h6"],"d1d4":[-25,"Qe7"],"d1d3":[-34,"O-O"],"f1c4":[-47,"Nxe4"],"c1e3":[-76,"Qe7"],"e4e5":[-86,"Qe7"],"c1f4":[-87,"Nxe4"],"d1e2":[-91,"O-O"],"a1b1":[-108,"Nxe4"],"g2g3":[-116,"Nxe4"],"h2h3":[-116,"Nxe4"],"a2a4":[-129,"Nxe4"],"d1d2":[-141,"Nxe4"],"g2g4":[-155,"Nxe4"],"h2h4":[-171,"Nxe4"],"h1g1":[-203,"Nxe4"],"e1e2":[-239,"O-O"],"f2f4":[-247,"Nxe4"],"f1b5":[-324,"cxb5"],"c1h6":[-361,"gxh6"],"e1d2":[-432,"Nxe4+"],"f1a6":[-460,"Bxa6"],"b2b3":[-548,"Bxc3+"],"d1h5":[-674,"Nxh5"],"d1d7":[-681,"Qxd7"],"d1d6":[-719,"Bxd6"],"d1d5":[-742,"cxd5"],"d1g4":[-759,"Nxg4"]},
+"r1bqk2r/p1p2ppp/2p2n2/3p4/1b2P3/2NB4/PPP2PPP/R1BQK2R w KQkq":{"e4d5":[14,"cxd5"],"c1d2":[0,"O-O"],"c1g5":[-7,"h6"],"e1g1":[-33,"Bxc3"],"f2f3":[-28,"dxe4"],"d1e2":[-29,"O-O"],"e4e5":[-40,"Ng4"],"a2a3":[-74,"Bxc3+"],"h2h3":[-83,"dxe4"],"c1f4":[-105,"dxe4"],"d1f3":[-108,"Bg4"],"a1b1":[-112,"dxe4"],"d3e2":[-119,"Nxe4"],"h2h4":[-127,"dxe4"],"e1f1":[-151,"Bxc3"],"g2g3":[-155,"dxe4"],"d3f1":[-196,"Nxe4"],"h1f1":[-218,"O-O"],"e1e2":[-224,"dxe4"],"h1g1":[-231,"O-O"],"f2f4":[-232,"Bg4"],"g2g4":[-281,"Bxg4"],"a2a4":[-294,"d4"],"d1d2":[-305,"d4"],"c1e3":[-357,"d4"],"c1h6":[-375,"gxh6"],"d3b5":[-406,"cxb5"],"d3c4":[-417,"dxc4"],"d3a6":[-558,"Bxa6"],"e1d2":[-577,"dxe4"],"b2b3":[-595,"Bxc3+"],"d1h5":[-675,"Nxh5"],"d1g4":[-747,"Nxg4"]},
+"r1bqk2r/p1p2ppp/5n2/3p4/1b6/2NB4/PPP2PPP/R1BQK2R w KQkq":{"d1e2":[20,"Be7"],"h2h3":[18,"O-O"],"a2a3":[17,"Bxc3+"],"e1g1":[15,"O-O"],"d1f3":[1,"Bg4"],"c1f4":[0,"O-O"],"c1g5":[-3,"Qe7+"],"c1e3":[-3,"O-O"],"c1d2":[-8,"O-O"],"d3b5":[-14,"Bd7"],"a1b1":[-38,"Qe7+"],"d3e2":[-52,"c6"],"f2f3":[-72,"O-O"],"g2g3":[-73,"O-O"],"h2h4":[-76,"O-O"],"e1f1":[-106,"c6"],"f2f4":[-166,"O-O"],"d3f1":[-177,"O-O"],"e1e2":[-188,"O-O"],"d1d2":[-218,"O-O"],"g2g4":[-221,"O-O"],"a2a4":[-232,"d4"],"h1g1":[-224,"O-O"],"h1f1":[-282,"O-O"],"d3h7":[-367,"Rxh7"],"c1h6":[-378,"gxh6"],"e1d2":[-403,"d4"],"d3c4":[-488,"dxc4"],"d3f5":[-520,"Bxf5"],"d3e4":[-530,"Nxe4"],"d3a6":[-531,"Bxa6"],"b2b3":[-553,"Bxc3+"],"d3g6":[-557,"hxg6"],"d1h5":[-674,"Nxh5"],"d1g4":[-738,"Nxg4"]},
+"r1bq1rk1/p1p2ppp/5n2/3p4/1b6/2NB4/PPP2PPP/R1BQ1RK1 w -":{"h2h3":[15,"Re8"],"d1f3":[14,"h6"],"c1g5":[14,"c6"],"a2a3":[7,"Bd6"],"c1f4":[6,"Bg4"],"a1b1":[-7,"Bg4"],"c1e3":[-9,"c6"],"c1d2":[-11,"h6"],"f1e1":[-17,"Bg4"],"g1h1":[-30,"h6"],"c3e2":[-28,"Re8"],"c3b5":[-31,"Bg4"],"a2a4":[-32,"Bg4"],"d3e2":[-52,"Re8"],"d3b5":[-52,"Rb8"],"d1e2":[-56,"c5"],"f2f3":[-59,"c5"],"c3b1":[-60,"Bd6"],"c3a4":[-63,"Bg4"],"h2h4":[-68,"c6"],"d1e1":[-78,"Re8"],"g2g3":[-91,"Bh3"],"f2f4":[-149,"c5"],"d1d2":[-198,"d4"],"g2g4":[-246,"Bxg4"],"d3h7":[-371,"Nxh7"],"c1h6":[-375,"gxh6"],"c3d5":[-420,"Qxd5"],"d3e4":[-472,"dxe4"],"d3c4":[-496,"dxc4"],"b2b3":[-506,"Bxc3"],"d3g6":[-533,"hxg6"],"d3f5":[-535,"Bxf5"],"d3a6":[-546,"Bxa6"],"c3e4":[-574,"dxe4"],"d1h5":[-697,"Nxh5"],"d1g4":[-761,"Nxg4"]},
+"r1b1kbnr/pppp1ppp/2n5/8/3NP2q/8/PPP2PPP/RNBQKB1R w KQkq":{"b1c3":[85,"Bb4"],"d4b5":[51,"Bb4+"],"c1e3":[21,"Nf6"],"d4f3":[16,"Qxe4+"],"d1d3":[13,"Nf6"],"f1e2":[-42,"Bc5"],"d4c6":[-59,"Qxe4+"],"d4f5":[-72,"Qxe4+"],"c2c3":[-75,"Qxe4+"],"d4e2":[-77,"Bc5"],"a2a3":[-89,"Bc5"],"d4b3":[-90,"Qxe4+"],"f1b5":[-62,"Qxe4+"],"g2g4":[-89,"Bc5"],"d1d2":[-118,"Qxe4+"],"g2g3":[-125,"Qxe4+"],"h2h3":[-141,"Qxe4+"],"b1a3":[-150,"Qxe4+"],"b2b3":[-164,"Qxe4+"],"a2a4":[-187,"Qxe4+"],"f1c4":[-189,"Bc5"],"e1e2":[-204,"Qxe4+"],"h1g1":[-205,"Bc5"],"c2c4":[-220,"Bc5"],"b2b4":[-233,"Bxb4+"],"c1d2":[-328,"Nxd4"],"f1d3":[-330,"Nxd4"],"b1d2":[-353,"Nxd4"],"d1f3":[-390,"Nxd4"],"d1e2":[-399,"Nxd4"],"f1a6":[-411,"Qxe4+"],"c1f4":[-456,"Qxf4"],"e4e5":[-476,"Qxd4"],"c1g5":[-492,"Qxg5"],"d4e6":[-499,"dxe6"],"c1h6":[-539,"Nxh6"],"e1d2":[-542,"Nxd4"],"d1h5":[-701,"Qxh5"],"d1g4":[-764,"Qxg4"]},
+"r1b1k1nr/pppp1ppp/2n5/8/1b1NP2q/2N5/PPP2PPP/R1BQKB1R w KQkq":{"f1e2":[94,"Bxc3+"],"d1d3":[6,"Nf6"],"c1e3":[3,"Nf6"],"d4c6":[-18,"Qxe4+"],"d1d2":[-40,"Bxc3"],"d4b5":[-21,"Ba5"],"d4f3":[-44,"Bxc3+"],"g2g4":[-65,"d6"],"d4f5":[-71,"Qxe4+"],"a2a3":[-79,"Qxe4+"],"f1b5":[-80,"Bxc3+"],"d4e2":[-101,"Nf6"],"e1e2":[-101,"Bxc3"],"d4b3":[-113,"Qxe4+"],"h2h3":[-114,"Nf6"],"g2g3":[-121,"Qxe4+"],"h1g1":[-134,"Nf6"],"f1c4":[-141,"Qxe4+"],"a2a4":[-144,"Qxe4+"],"a1b1":[-148,"Qxe4+"],"f1d3":[-265,"Nxd4"],"c1d2":[-334,"Nxd4"],"f1a6":[-385,"Qxe4+"],"d1e2":[-425,"Nxd4"],"d1f3":[-452,"Nxd4"],"e4e5":[-452,"Qxd4"],"d4e6":[-474,"Bxc3+"],"c1g5":[-477,"Bxc3+"],"c1f4":[-486,"Qxf4"],"e1d2":[-498,"Nxd4"],"c1h6":[-517,"Nxh6"],"d1h5":[-703,"Qxh5"],"d1g4":[-748,"Qxg4"],"b2b3":[-813,"Bxc3+"]},
+"r1b1k1nr/pppp1ppp/2n5/8/1b1Nq3/2N5/PPP1BPPP/R1BQK2R w KQkq":{"d4b5":[86,"Bxc3+"],"c1e3":[6,"Qe5"],"d4c6":[-7,"dxc6"],"d4f3":[-49,"Bxc3+"],"a2a3":[-78,"Bxc3+"],"d4b3":[-193,"Qxg2"],"e1g1":[-369,"Qxd4"],"c1d2":[-446,"Qxd4"],"d4f5":[-472,"Bxc3+"],"c1h6":[-474,"Bxc3+"],"d4e6":[-477,"Bxc3+"],"h2h3":[-486,"Qxd4"],"c1g5":[-494,"Qxd4"],"a1b1":[-505,"Qxd4"],"d1d3":[-478,"Qxd3"],"h2h4":[-487,"Qxd4"],"f2f4":[-503,"Qxd4"],"a2a4":[-503,"Qxd4"],"e1f1":[-507,"Qxd4"],"c1f4":[-507,"Qxf4"],"d1d2":[-536,"Qxd4"],"f2f3":[-551,"Qxd4"],"h1f1":[-558,"Nxd4"],"h1g1":[-576,"Nxd4"],"g2g4":[-576,"Nxd4"],"g2g3":[-587,"Qxh1+"],"e1d2":[-627,"Qxd4+"],"b2b3":[-825,"Bxc3+"]},
+"r1b1k1nr/pppp1ppp/2n5/1N6/4q3/2b5/PPP1BPPP/R1BQK2R w KQkq":{"b2c3":[58,"Kd8"],"b5c3":[-17,"Qxg2"],"c1d2":[-401,"Qxg2"],"e1f1":[-473,"Be5"],"d1d2":[-736,"Bxd2+"]},
+"r1bk2nr/pppp1ppp/2n5/1N6/4q3/2P5/P1P1BPPP/R1BQK2R w KQ":{"e1g1":[79,"Nf6"],"f2f3":[13,"Qe5"],"c1e3":[-52,"Qxg2"],"c1g5":[-53,"f6"],"d1d3":[-87,"Qxd3"],"h2h4":[-94,"Qxg2"],"c3c4":[-109,"a6"],"e1f1":[-121,"Nf6"],"b5d4":[-126,"Qxg2"],"c1d2":[-128,"Qxg2"],"a2a3":[-129,"Qxg2"],"h1g1":[-136,"Nf6"],"a2a4":[-139,"Qxg2"],"h2h3":[-141,"Qxg2"],"h1f1":[-146,"Nf6"],"a1b1":[-155,"Qxg2"],"d1d2":[-175,"Qxg2"],"c1b2":[-199,"Qxg2"],"b5a3":[-223,"Qxg2"],"c1a3":[-208,"Qxg2"],"f2f4":[-241,"Qxg2"],"e1d2":[-242,"Nf6"],"b5c7":[-253,"Kxc7"],"b5d6":[-293,"cxd6"],"b5a7":[-377,"Rxa7"],"c1h6":[-465,"Nxh6"],"c1f4":[-494,"Qxf4"],"d1d4":[-537,"Nxd4"],"g2g4":[-603,"Qxh1+"],"g2g3":[-603,"Qxh1+"],"d1d6":[-657,"cxd6"],"d1d5":[-693,"Qxd5"],"d1d7":[-719,"Bxd7"]},
+"r1bqkbnr/pppp1ppp/8/8/3nP3/8/PPP2PPP/RNBQKB1R w KQkq":{"d1d4":[95,"Qf6"],"b1c3":[-334,"Nc6"],"f1c4":[-358,"Nc6"],"c1e3":[-362,"Ne6"],"d1d3":[-367,"Ne6"],"f1d3":[-377,"Bc5"],"f2f4":[-382,"Bc5"],"c1d2":[-383,"Bc5"],"a2a3":[-390,"Ne6"],"h2h4":[-392,"Ne6"],"g2g3":[-392,"Bc5"],"a2a4":[-399,"Ne6"],"b2b3":[-403,"Ne6"],"d1d2":[-414,"Ne6"],"h2h3":[-415,"Ne6"],"f1a6":[-415,"Nc6"],"f2f3":[-426,"Bc5"],"c1f4":[-431,"Ne6"],"g2g4":[-432,"Ne6"],"b1d2":[-434,"Ne6"],"c2c4":[-437,"Bb4+"],"e4e5":[-443,"Nc6"],"c2c3":[-444,"Ne6"],"f1e2":[-446,"Bb4+"],"h1g1":[-447,"Ne6"],"b1a3":[-458,"Nc6"],"b2b4":[-473,"Ne6"],"c1h6":[-511,"Nxc2+"],"e1d2":[-535,"Qh4"],"d1h5":[-539,"Nxc2+"],"c1g5":[-556,"Qxg5"],"f1b5":[-564,"Nxb5"],"d1g4":[-604,"Nxc2+"],"d1e2":[-682,"Nxe2"],"d1f3":[-738,"Nxf3+"]},
+"r1bqkbnr/ppp2ppp/3p4/8/3QP3/8/PPP2PPP/RNB1KB1R w KQkq":{"c1e3":[107,"Nf6"],"c1f4":[106,"Nf6"],"h2h3":[105,"c6"],"b1c3":[100,"Nf6"],"f2f3":[94,"c6"],"f1c4":[83,"c6"],"a2a3":[82,"c6"],"f1e2":[79,"c6"],"a2a4":[60,"Nf6"],"h2h4":[60,"Nf6"],"c2c4":[58,"Nf6"],"g2g3":[52,"c6"],"d4d3":[51,"c6"],"b2b3":[51,"Qf6"],"f1d3":[50,"c6"],"f1b5":[44,"c6"],"f2f4":[42,"Be7"],"c1d2":[41,"c6"],"h1g1":[36,"c6"],"d4e3":[32,"Be7"],"b1a3":[28,"Nf6"],"c2c3":[19,"Nf6"],"d4d2":[17,"Nf6"],"b1d2":[17,"Nf6"],"b2b4":[17,"Qf6"],"d4a4":[16,"c6"],"d4d1":[14,"Nf6"],"d4c4":[13,"Be7"],"e4e5":[12,"Qe7"],"d4c3":[8,"Nf6"],"g2g4":[7,"Ne7"],"d4b4":[6,"Nf6"],"d4d5":[-2,"Nf6"],"e1e2":[-30,"c6"],"e1d1":[-36,"c6"],"e1d2":[-39,"Nf6"],"f1a6":[-345,"bxa6"],"c1g5":[-455,"Qxg5"],"c1h6":[-463,"Nxh6"],"d4a7":[-638,"Rxa7"],"d4g7":[-631,"Bxg7"],"d4d6":[-667,"Qxd6"],"d4c5":[-678,"dxc5"],"d4e5":[-688,"dxe5"],"d4b6":[-692,"axb6"],"d4f6":[-696,"Nxf6"]},
+"r1bqkb1r/ppp2ppp/3p1n2/8/3QP3/2N5/PPP2PPP/R1B1KB1R w KQkq":{"c1f4":[104,"Be7"],"f2f3":[101,"Be7"],"f1e2":[97,"Be7"],"c1e3":[96,"Be7"],"h2h3":[91,"c6"],"a2a3":[90,"Be7"],"f1c4":[89,"Be7"],"c1g5":[84,"Be7"],"h2h4":[80,"c6"],"c1d2":[75,"c6"],"a2a4":[74,"a6"],"h1g1":[63,"c6"],"d4d3":[60,"c6"],"c3d5":[60,"Be7"],"b2b3":[50,"c6"],"g2g3":[49,"c6"],"f2f4":[48,"Be7"],"f1d3":[46,"Be7"],"f1b5":[46,"c6"],"a1b1":[40,"Be7"],"d4a4":[28,"c6"],"d4e3":[26,"Be7"],"b2b4":[18,"Be7"],"d4d2":[18,"c6"],"d4d1":[17,"c6"],"d4c4":[10,"c6"],"d4b4":[5,"d5"],"c3a4":[2,"Be7"],"c3e2":[0,"Be7"],"e4e5":[0,"dxe5"],"c3b1":[0,"c6"],"c3d1":[-1,"Be7"],"c3b5":[-3,"Be7"],"e1e2":[-19,"Be7"],"e1d1":[-20,"c6"],"g2g4":[-51,"Nxg4"],"e1d2":[-66,"g6"],"f1a6":[-327,"bxa6"],"c1h6":[-356,"gxh6"],"d4f6":[-462,"gxf6"],"d4d5":[-528,"Nxd5"],"d4a7":[-622,"Rxa7"],"d4c5":[-642,"dxc5"],"d4d6":[-668,"Bxd6"],"d4e5":[-693,"dxe5"],"d4b6":[-698,"axb6"]},
+"r1bqk2r/ppp1bppp/3p1n2/8/3QPB2/2N5/PPP2PPP/R3KB1R w KQkq":{"d4d2":[103,"O-O"],"e1c1":[101,"O-O"],"f2f3":[99,"Be6"],"h2h3":[99,"O-O"],"h2h4":[98,"O-O"],"h1g1":[94,"O-O"],"f1e2":[93,"O-O"],"d4d3":[75,""],"f1c4":[71,"O-O"],"a2a3":[69,"O-O"],"f4g3":[62,"a6"],"a1d1":[59,"O-O"],"f1d3":[56,"O-O"],"g2g3":[55,"O-O"],"a2a4":[55,"Be6"],"b2b3":[52,"O-O"],"f1b5":[38,"c6"],"d4e3":[36,"Nh5"],"a1b1":[32,"O-O"],"f4e3":[30,"O-O"],"b2b4":[29,"O-O"],"e4e5":[28,"dxe5"],"f4d2":[28,"c6"],"d4b4":[27,"O-O"],"d4a4":[27,"c6"],"f4g5":[26,"c6"],"a1c1":[26,"O-O"],"d4c4":[22,"c6"],"c3a4":[18,"O-O"],"f4c1":[15,"c6"],"c3b5":[14,"O-O"],"d4d1":[14,"O-O"],"e1d2":[10,"c6"],"c3d1":[10,"c6"],"c3b1":[2,"c5"],"c3e2":[0,"d5"],"c3d5":[-12,"Nxd5"],"g2g4":[-26,"Nxg4"],"e1d1":[-50,"c6"],"e1e2":[-58,"O-O"],"f4h6":[-281,"gxh6"],"f4d6":[-360,"Qxd6"],"f1a6":[-372,"bxa6"],"f4e5":[-477,"dxe5"],"d4d5":[-538,"Nxd5"],"d4f6":[-589,"Bxf6"],"d4d6":[-604,"Bxd6"],"d4c5":[-617,"dxc5"],"d4a7":[-656,"Rxa7"],"d4e5":[-657,"dxe5"],"d4b6":[-703,"axb6"]},
+"r1bqkbnr/ppp2ppp/2np4/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R w KQkq":{"d4d5":[79,"Nce7"],"h2h3":[69,"exd4"],"b1c3":[58,"Nf6"],"c1e3":[54,"exd4"],"f1b5":[52,"exd4"],"f1e2":[52,"exd4"],"c2c3":[50,"Nf6"],"d1d3":[43,"exd4"],"f1c4":[42,"exd4"],"d4e5":[35,"dxe5"],"a2a4":[34,"exd4"],"h2h4":[34,"exd4"],"b2b3":[32,"Bg4"],"a2a3":[31,"exd4"],"b1a3":[21,"exd4"],"g2g3":[20,"exd4"],"d1d2":[19,"exd4"],"c1g5":[19,"Be7"],"c2c4":[16,"Bg4"],"f1d3":[12,"exd4"],"b1d2":[2,"Nxd4"],"h1g1":[-7,"exd4"],"b2b4":[-25,"Nf6"],"d1e2":[-41,"exd4"],"c1d2":[-49,"Nxd4"],"f3g5":[-69,"Nxd4"],"e1e2":[-79,"exd4"],"e1d2":[-133,"exd4"],"f3d2":[-165,"Nxd4"],"f3g1":[-167,"Nxd4"],"g2g4":[-204,"Bxg4"],"f3e5":[-315,"dxe5"],"c1f4":[-395,"exf4"],"f1a6":[-396,"bxa6"],"c1h6":[-432,"Nxh6"],"f3h4":[-507,"Qxh4"]},
+"r1bqkbnr/ppp1nppp/3p4/3Pp3/4P3/5N2/PPP2PPP/RNBQKB1R w KQkq":{"c2c4":[85,"g6"],"d1d3":[45,"a6"],"d1e2":[26,"g6"],"e1e2":[-32,"Nf6"],"e1d2":[-68,"f5"],"f3e5":[-331,"dxe5"],"a2a4":[74,"g6"],"b1c3":[65,"a6"],"f1d3":[58,"g6"],"c1d2":[55,"g6"],"f1e2":[55,"Nf6"],"f1b5":[51,"c6"],"f3d2":[42,"g6"],"f1c4":[42,"g6"],"h2h3":[41,"g6"],"g2g3":[41,"g6"],"h2h4":[41,"Nf6"],"a2a3":[40,"g6"],"b2b4":[40,"Nf6"],"c1e3":[34,"f5"],"b1d2":[32,"Nf6"],"b2b3":[25,"g6"],"c2c3":[20,"g6"],"c1g5":[17,"h6"],"f3g5":[11,"h6"],"d1d2":[1,"g6"],"f3g1":[-1,"f5"],"b1a3":[-3,"a6"],"h1g1":[-17,"Nf6"],"f3h4":[-82,"Nxd5"],"g2g4":[-125,"Bxg4"],"f3d4":[-297,"exd4"],"c1f4":[-342,"exf4"],"f1a6":[-402,"bxa6"],"c1h6":[-475,"Nxh6"],"d1d4":[-647,"exd4"]},
+"r1bqkbnr/ppp2ppp/3p2n1/3Pp3/2P1P3/5N2/PP3PPP/RNBQKB1R w KQkq":{"b1c3":[102,"h6"],"g2g3":[102,""],"h2h4":[96,"Be7"],"d1d3":[89,"Nf6"],"f1d3":[88,"Be7"],"h2h3":[88,"Be7"],"f1e2":[87,"Be7"],"a2a4":[87,"Be7"],"c1e3":[86,"Nf6"],"c1d2":[85,"Nf6"],"d1a4":[82,"Bd7"],"d1c2":[81,"Nf6"],"d1b3":[80,"Be7"],"a2a3":[77,"Nf6"],"d1e2":[74,"Be7"],"b2b4":[62,"f5"],"b2b3":[62,"Be7"],"f3d2":[62,"Be7"],"c1g5":[57,"Be7"],"d1d2":[56,"Be7"],"h1g1":[48,"Nf6"],"f3g1":[41,"Be7"],"f3g5":[34,"Be7"],"b1d2":[33,"Nf6"],"b1a3":[32,"Nf6"],"e1d2":[32,"f5"],"e1e2":[30,"f5"],"c4c5":[27,"dxc5"],"g2g4":[-126,"Bxg4"],"f3e5":[-287,"dxe5"],"f3d4":[-325,"exd4"],"f3h4":[-383,"Nxh4"],"c1f4":[-418,"Nxf4"],"c1h6":[-484,"Nxh6"],"d1d4":[-662,"exd4"]},
+"r1bqk1nr/ppp1bppp/3p2n1/3Pp3/2P1P3/2N2N2/PP3PPP/R1BQKB1R w KQkq":{"g2g3":[103,"Nf6"],"a2a4":[93,"a5"],"h2h3":[92,"Nf6"],"c1d2":[91,"Nf6"],"c1e3":[90,"Nf6"],"a2a3":[89,"h5"],"f1d3":[84,"h6"],"d1d3":[83,"c6"],"f1e2":[80,"Nf6"],"d1b3":[80,"h5"],"d1e2":[75,"Nf6"],"b2b3":[75,"Nh4"],"d1c2":[73,"Bg4"],"d1a4":[65,"Bd7"],"h1g1":[65,"c6"],"b2b4":[59,"Nf6"],"c3b5":[58,"Nf6"],"a1b1":[57,"f5"],"c3b1":[53,"f5"],"d1d2":[51,"Bg4"],"c3e2":[45,"Nh4"],"f3g1":[42,"f5"],"c3a4":[40,"f5"],"f3d2":[39,"f5"],"e1d2":[38,"f5"],"e1e2":[26,"f5"],"c4c5":[14,"dxc5"],"h2h4":[1,"Nxh4"],"g2g4":[-128,"Bxg4"],"f3e5":[-301,"dxe5"],"c1g5":[-350,"Bxg5"],"f3d4":[-350,"exd4"],"f3g5":[-376,"Bxg5"],"f3h4":[-383,"Bxh4"],"c1f4":[-416,"exf4"],"c1h6":[-485,"Nxh6"],"d1d4":[-656,"exd4"]},
+"r1bqk1nr/ppp2ppp/2n5/8/1b1N4/2P5/PP3PPP/RNBQKB1R b KQkq":{"d8d4":[185,"cxb4"],"c6d4":[52,"Be3"],"b4c5":[3,"Bb5"],"b4d6":[-30,"Nxc6"],"d8e7":[-49,"Be2"],"b4a5":[-57,"Nxc6"],"b4e7":[-66,"Bb5"],"b4f8":[-91,"Bb5"],"c8g4":[-213,"Qxg4"],"g8e7":[-221,"Nxc6"],"c6e5":[-353,"Qa4+"],"g8f6":[-357,"Nxc6"],"d8f6":[-365,"Nxc6"],"b4c3":[-369,"bxc3"],"g8h6":[-381,"Nxc6"],"d8h4":[-382,"Nxc6"],"h7h6":[-403,"Nxc6"],"d8d7":[-405,"Nxc6"],"c8e6":[-405,"Nxe6"],"h7h5":[-418,"Nxc6"],"a7a6":[-418,"Nxc6"],"d8d5":[-420,"Nxc6"],"a7a5":[-421,"Nxc6"],"c6e7":[-426,"cxb4"],"a8b8":[-435,"Nxc6"],"f7f5":[-438,"Nxc6"],"d8d6":[-440,"Nxc6"],"f7f6":[-446,"Nxc6"],"g7g6":[-447,"Nxc6"],"c8f5":[-471,"Nxf5"],"c8d7":[-478,"Nxc6"],"c8h3":[-484,"Nxc6"],"g7g5":[-487,"Nxc6"],"e8f8":[-500,"Nxc6"],"b4a3":[-500,"Nxa3"],"b7b6":[-510,"Bb5"],"c6b8":[-515,"cxb4"],"b7b5":[-531,"Bxb5"],"e8e7":[-536,"Nxc6+"],"c6a5":[-544,"cxb4"],"d8g5":[-786,"Bxg5"],"e8d7":[-788,"Nxc6+"]},
+"r1b1k1nr/ppp2ppp/2n5/8/1P1q4/8/PP3PPP/RNBQKB1R b KQkq":{"d4d1":[172,"Kxd1"],"c6b4":[144,"Qe2+"],"d4b4":[143,"Nc3"],"d4e4":[117,"Qe2"],"d4e5":[78,"Be2"],"c8e6":[68,"Qxd4"],"d4h4":[65,"Nc3"],"c8f5":[65,"Qxd4"],"g8e7":[58,"Qxd4"],"g8f6":[45,"Qxd4"],"c8d7":[41,"Qxd4"],"c8g4":[38,"Qxd4"],"a7a5":[34,"bxa5"],"d4g4":[31,"Qxg4"],"d4d7":[25,"Qxd7+"],"a7a6":[15,"Qxd4"],"h7h6":[13,"Qxd4"],"h7h5":[9,"Qxd4"],"d4f6":[5,"Nc3"],"f7f6":[3,"Qxd4"],"b7b6":[0,"Qxd4"],"g8h6":[-2,"Qxd4"],"e8e7":[-33,"Qxd4"],"a8b8":[-37,"Qxd4"],"f7f5":[-47,"Qxd4"],"g7g6":[-51,"Qxd4"],"d4d6":[-62,"Qxd6"],"d4d8":[-64,"Qxd8+"],"e8d8":[-67,"Qxd4+"],"b7b5":[-68,"Bxb5"],"d4b6":[-75,"b5"],"e8f8":[-78,"Qxd4"],"e8d7":[-93,"Qxd4+"],"g7g5":[-128,"Qxd4"],"c8h3":[-178,"gxh3"],"d4f2":[-628,"Kxf2"],"d4c5":[-679,"bxc5"],"d4b2":[-692,"Bxb2"],"d4d2":[-698,"Bxd2"],"c6e7":[-699,"Qxd4"],"d4e3":[-701,"Bxe3"],"d4d3":[-701,"Bxd3"],"c6d8":[-708,"Qxd4"],"d4d5":[-710,"Qxd5"],"d4f4":[-724,"Bxf4"],"d4c3":[-730,"Nxc3"],"d4c4":[-731,"Bxc4"],"c6b8":[-790,"Qxd4"],"c6e5":[-834,"Qxd4"],"c6a5":[-902,"Qxd4"]},
+"r1b1k1nr/ppp2ppp/2n5/8/1P6/8/PP3PPP/RNBK1B1R b kq":{"c8f5":[202,"b5"],"c8e6":[174,"b5"],"c6b4":[142,"Bb5+"],"c8g4":[142,"f3"],"c8d7":[103,"b5"],"g8f6":[92,"b5"],"g8e7":[79,"b5"],"c6d4":[71,"Na3"],"h7h5":[67,"b5"],"h7h6":[57,"b5"],"b7b6":[52,"b5"],"f7f6":[45,"b5"],"a7a6":[43,"b5"],"g8h6":[34,"Bxh6"],"a7a5":[18,"bxa5"],"c6e7":[17,"Nc3"],"g7g6":[14,"b5"],"c6e5":[10,"Bf4"],"c6d8":[3,"Nc3"],"e8e7":[-10,"Be3"],"a8b8":[-16,"b5"],"e8d8":[-30,"b5"],"e8f8":[-43,"Be3"],"c6b8":[-52,"Bf4"],"e8d7":[-52,"b5"],"b7b5":[-62,"Bxb5"],"f7f5":[-78,"Bc4"],"g7g5":[-91,"Bxg5"],"c8h3":[-286,"gxh3"],"c6a5":[-473,"bxa5"]}};
+</script>
+<script>{
+const $=i=>document.getElementById(i),KEY='scotch-trainer-v1';
+let prog={};try{prog=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(prog))}catch{}};
+const S={side:'b',mode:'learn',id:'be3',ply:5};
+let L,g,flip=false,sel=null,miss=0,bad=0,hint=0,timer=0,arrows=[],note=null,scored=false;
+const base='<path d="M11 35.5h23v5H11z"/>';
+const ART={p:'<circle cx="22.5" cy="14" r="6"/><path d="M16.500 20h12l-2.500 3c1 5 3.500 9 6 12.500H13c2.500-3.500 5-7.500 6-12.500z"/>',
+r:'<path d="M11.500 8h5.500v4h3V8h5v4h3V8h5.500v9.500L29 21v11l3 3.500H13l3-3.500V21l-4.500-3.500z"/>',
+b:'<circle cx="22.500" cy="7" r="2.700"/><path d="M22.500 9.500c6 4 8.500 9 8.500 13.500 0 4-2 6.500-4 8.500l2 4H16l2-4c-2-2-4-4.500-4-8.500 0-4.500 2.500-9.500 8.500-13.500z"/><path class="n" d="M22.500 16v8M18.500 20h8"/>',
+n:'<path d="M14 35.500c0-7 3-10.500 8.500-15-3 .5-5 2-7.500 4.500l-4.500-1c-1.500-3 1-5.500 3-9.500 1.500-3 4-5.500 7.500-6.500L22.500 4l3.500 4c7 2.500 9.500 12 7.500 27.500z"/><circle class="e" cx="19" cy="13.500" r="1.400"/>',
+q:'<path d="M7.500 14l7 9 1.500-14 6.500 12L29 9l1.500 14 7-9-4.500 21.500H12z"/><circle cx="7.500" cy="12.500" r="2.500"/><circle cx="16" cy="7.500" r="2.500"/><circle cx="29" cy="7.500" r="2.500"/><circle cx="37.500" cy="12.500" r="2.500"/>',
+k:'<path d="M21 3h3v3.500h3.500v3H24V14h-3V9.500h-3.500v-3H21z"/><path d="M22.500 16c3-5 13.500-4.500 13.500 3.500 0 6-5 9-6 16H15c-1-7-6-10-6-16 0-8 10.500-8.500 13.500-3.500z"/><path class="n" d="M22.500 17v12"/>'};
+const piece=p=>{const w=p.color=='w',a=w?'#fff':'#2b1236',b=w?'#2b1236':'#fff';return `<svg viewBox="0 0 45 45" fill="${a}" stroke="${w?b:'#120518'}" stroke-width="1.700" stroke-linejoin="round" style="--k:${b}">${(ART[p.type]+base).replace(/class="n"/g,`fill="none" stroke="${b}"`).replace(/class="e"/g,`fill="${b}" stroke="none"`)}</svg>`};
+const NAME={p:'pawn',r:'rook',n:'knight',b:'bishop',q:'queen',k:'king'},WHO={w:'White',b:'Black'};
+const key=()=>g.fen().split(' ').slice(0,3).join(' ');
+const mine=()=>g.turn()==S.side&&S.ply<L.m.length;
+const start=()=>S.side=='b'?5:4;
+const label=i=>(i>>1)+1+(i%2?'...':'.')+L.m[i][0];
+const drilling=()=>S.mode!='learn';
+function goto(n){clearTimeout(timer);g=new Chess();for(let i=0;i<n;i++)g.move(L.m[i][0]);S.ply=n;sel=null;hint=0;bad=0;arrows=[];note=null}
+function open(id,mode){S.id=id;L=LINES.find(l=>l.id==id);S.side=L.s;if(mode)S.mode=mode;flip=S.side=='b';restart()}
+function restart(){miss=0;scored=false;goto(start());draw();auto()}
+function auto(){clearTimeout(timer);if(drilling()&&S.ply<L.m.length&&!mine())timer=setTimeout(()=>{step();draw();auto()},note&&note.k=='good'?1500:800)}
+function step(){g.move(L.m[S.ply][0]);S.ply++;sel=null;hint=0;bad=0;arrows=[];note=null;if(S.ply==L.m.length)finish()}
+function finish(){if(!drilling()||scored)return;scored=true;const p=prog[L.id]||0;prog[L.id]=miss?Math.max(0,p-1):Math.min(3,p+1);save()}
+function play(from,to){const m=g.move({from,to,promotion:'q'});if(!m)return false;
+ const want=L.m[S.ply][0];g.undo();sel=null;
+ if(m.san==want){const n=S.ply;step();note={k:'good',h:label(n),t:L.m[n][1]};draw();auto();return true}
+ const G=GRADES[key()],me=G&&G[from+to+(m.promotion||'')];let t='',near=false;
+ if(me){const best=Math.max(...Object.values(G).map(x=>x[0])),loss=best-me[0],r=me[1],opp=WHO[S.side=='b'?'w':'b'];
+  near=loss<=40&&me[0]<9000;
+  if(best>=9000&&me[0]<9000)t='You have something much better here: checkmate in one.';
+  else if(me[0]<=-9000)t=`That allows a forced checkmate, starting with ${r}.`;
+  else if(near)t="A sound move, but this line trains a different one. It doesn't count as a mistake.";
+  else t=(loss>=450?'That loses a lot of material.':loss>=200?'That costs about a piece.':loss>=90?'That costs about a pawn, or the same in position.':'Playable, but weaker.')+(r?` ${opp}'s best reply is ${r}.`:'');
+  if(!near&&r){g.move(m.san);const x=g.move(r);if(x){arrows=[[x.from,x.to,'#b3203a']];g.undo()}g.undo()}}
+ if(near)arrows=[];else{if(!bad)miss++;bad++}
+ if(bad>=2){hint=2;t+=' The green arrow shows the move.'}
+ note={k:near?'':'bad',h:near?`${m.san} is fine too`:`Not ${m.san}`,t:t+(bad<2?' Try again.':'')};draw();return true}
+function click(q){if(!mine())return;const p=g.get(q);if(sel&&sel!=q&&!(p&&p.color==S.side)){if(play(sel,q))return;sel=null}else sel=p&&p.color==S.side&&sel!=q?q:null;draw()}
+const xy=q=>{let x=q.charCodeAt(0)-97,y=8-q[1];if(flip){x=7-x;y=7-y}return[x+.5,y+.5]};
+const arrow=([a,b,c])=>{const[x,y]=xy(a),[u,v]=xy(b),l=Math.hypot(u-x,v-y),k=(u-x)/l,m=(v-y)/l,ex=u-k*.42,ey=v-m*.42;return `<g fill="${c}" stroke="${c}" opacity=".82"><path d="M${x+k*.3} ${y+m*.3}L${ex} ${ey}" stroke-width=".150"/><path stroke="none" d="M${u-k*.08} ${v-m*.08}L${ex-m*.24} ${ey+k*.24}L${ex+m*.24} ${ey-k*.24}z"/></g>`};
+$('board').innerHTML=Array.from({length:64},(_,i)=>`<button data-i="${i}"></button>`).join('');
+const cells=[...$('board').children];
+const nameOf=i=>{const f=flip?7-i%8:i%8,r=flip?(i>>3)+1:8-(i>>3);return 'abcdefgh'[f]+r};
+function draw(){
+ const h=g.history({verbose:true}),last=h[h.length-1],done=S.ply>=L.m.length,my=mine(),exp=my?g.moves({verbose:true}).find(m=>m.san==L.m[S.ply][0]):null;
+ const showArrow=exp&&(S.mode=='learn'||hint>1),tos=sel?g.moves({square:sel,verbose:true}).map(m=>m.to):[];
+ cells.forEach((c,i)=>{const q=nameOf(i),p=g.get(q),dark=(i%8+(i>>3))%2;
+  c.dataset.q=q;c.className=[dark?'d':'',last&&(q==last.from||q==last.to)?'last':'',q==sel?'sel':'',tos.includes(q)?'to'+(p?' has':''):'',exp&&hint==1&&q==exp.from?'hint':''].join(' ');
+  c.setAttribute('aria-label',q+(p?`, ${WHO[p.color]} ${NAME[p.type]}`:''));
+  c.innerHTML=(p?piece(p):'')+(i>55?`<small class="f">${q[0]}</small>`:'')+(i%8==0?`<small class="r">${q[1]}</small>`:'')});
+ $('arrows').innerHTML=[...arrows,...(showArrow?[[exp.from,exp.to,'#1f6b45']]:[])].map(arrow).join('');
+ const hide=S.mode=='mix'&&!done;
+ $('name').textContent=hide?'Mixed drill':L.t;
+ $('turn').textContent=done?'Line complete':my?`Your move as ${WHO[S.side]}`:`${WHO[g.turn()]} to move`;
+ let k='',hd,tx;
+ if(done){k=drilling()&&!miss?'good':'';hd=!drilling()?'End of the line':miss?`Done, with ${miss} ${miss==1?'mistake':'mistakes'}`:'No mistakes!';tx=(note?note.t+' ':'')+L.e}
+ else if(note){k=note.k;hd=note.h;tx=note.t}
+ else if(S.ply){hd=label(S.ply-1);tx=L.m[S.ply-1][1];if(drilling()&&my)tx+=' What do you play?'}
+ else{hd='Starting position';tx='Press Next to walk through the opening moves.'}
+ if(!drilling()&&my&&!(note&&note.k=='bad'))tx+=` Now play ${L.m[S.ply][0]}.`;
+ $('say').className=k;const b=document.createElement('b');b.textContent=hd;$('say').replaceChildren(b,tx);
+ $('moves').innerHTML=L.m.slice(0,drilling()?S.ply:L.m.length).map((m,i)=>(i%2?'':`<span>${i/2+1}.</span>`)+`<button data-n="${i+1}" class="${i+1==S.ply?'now':''}">${m[0]}</button>`).join('');
+ $('back').hidden=$('next').hidden=drilling();$('tip').hidden=!drilling();$('tip').disabled=!my||hint>1;$('back').disabled=!S.ply;$('next').disabled=done;
+ $('next').className='go';$('end').hidden=!done;$('e1').textContent=S.mode=='learn'?'Now drill it':'Next line';
+ $('on').hidden=g.game_over();$('on').href='https://lichess.org/?fen='+encodeURIComponent(g.fen())+'#ai';
+ for(const[i,v]of[['sb',S.side=='b'],['sw',S.side=='w'],['ml',S.mode=='learn'],['md',S.mode=='drill'],['mm',S.mode=='mix']])$(i).setAttribute('aria-pressed',v);
+ list(hide)}
+function list(hide){const ls=LINES.filter(l=>l.s==S.side);$('list').innerHTML=[...new Set(ls.map(l=>l.g))].map(G=>`<div><h3>${G}</h3>${ls.filter(l=>l.g==G).map(l=>{const n=prog[l.id]||0;return `<button data-l="${l.id}" aria-pressed="${!hide&&l.id==L.id}"><span>${l.t}</span><i role="img" aria-label="${n} of 3">${[1,2,3].map(x=>`<u class="${x<=n?'on':''}"></u>`).join('')}</i></button>`}).join('')}</div>`).join('')}
+function mix(){const ls=LINES.filter(l=>l.s==S.side&&l.id!=S.id),w=ls.map(l=>1/(1+(prog[l.id]||0)));let r=Math.random()*w.reduce((a,b)=>a+b);open(ls[Math.max(0,w.findIndex(x=>(r-=x)<0))].id,'mix')}
+function nextLine(){if(S.mode=='mix')return mix();const ls=LINES.filter(l=>l.s==S.side);open(ls[(ls.indexOf(L)+1)%ls.length].id,'learn')}
+$('cheat').innerHTML='<span class="h">White plays</span><span class="h">You play</span><span class="h w">Why</span>'+[
+['4.Nxd4','4...Bc5','Attack the knight twice. If White forgets to defend it, take it.'],
+['5.Be3','5...Qf6','A third attacker on d4, plus pressure on f2.'],
+['5.Nxc6','5...Qf6','Mate threat on f2 first, recapture with the d-pawn next.'],
+['5.Nb3','5...Bb6','Keep the bishop, then ...Nf6 and ...d6.'],
+['5.c3','5...Nf6','Hit e4, then break with ...d5.'],
+['5.Nf5','5...d5','Attack the knight and ignore the g7 pawn.'],
+['4.Bc4','4...Nf6','Against 5.e5 and 5.Ng5 the answer is the same: 5...d5! After 5.O-O, take on e4.'],
+['4.c3','4...d5','Decline the gambit and trade in the centre.'],
+['4.e5','4...d6','Swap off the pawn and watch for ...Bb4+.']].map(r=>`<b>${r[0]}</b><b>${r[1]}</b><span class="w">${r[2]}</span>`).join('');
+// Board input: click or tap two squares, or drag with a mouse
+let drag=null;
+$('board').addEventListener('pointerdown',e=>{const c=e.target.closest('button');if(!c||e.pointerType!='mouse'||e.button||!mine())return;const p=g.get(c.dataset.q);if(p&&p.color==S.side)drag={q:c.dataset.q,c,x:e.clientX,y:e.clientY,on:false}});
+addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.on&&Math.hypot(dx,dy)>6){drag.on=true;sel=drag.q;draw()}if(drag.on){const s=drag.c.querySelector('svg');if(s){s.style.transform=`translate(${dx}px,${dy}px)`;s.style.zIndex=5;drag.c.style.zIndex=5}}});
+let skip=false;
+addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;d.c.style.zIndex='';if(!d.on)return;skip=true;setTimeout(()=>skip=false);const t=document.elementFromPoint(e.clientX,e.clientY)?.closest('#board button');if(!t||t.dataset.q==d.q||!play(d.q,t.dataset.q)){sel=null;draw()}});
+$('board').addEventListener('click',e=>{const c=e.target.closest('button');if(c&&!skip)click(c.dataset.q)});
+$('next').onclick=()=>{if(S.ply<L.m.length){step();draw()}};
+$('back').onclick=()=>{if(S.ply){goto(S.ply-1);draw()}};
+$('tip').onclick=()=>{if(!hint&&!bad)miss++;hint++;arrows=[];draw()};
+$('again').onclick=restart;$('flip').onclick=()=>{flip=!flip;sel=null;draw()};
+$('ml').onclick=()=>open(S.id,'learn');$('md').onclick=()=>open(S.id,'drill');$('mm').onclick=mix;
+$('sb').onclick=()=>open('be3',S.mode=='mix'?'learn':S.mode);$('sw').onclick=()=>open('w-bc5',S.mode=='mix'?'learn':S.mode);
+$('e1').onclick=()=>S.mode=='learn'?open(S.id,'drill'):nextLine();
+$('moves').onclick=e=>{const n=e.target.dataset.n;if(n){if(drilling()&&!scored&&+n<S.ply&&!miss)miss++;goto(+n);draw();auto()}};
+$('list').onclick=e=>{const b=e.target.closest('[data-l]');if(b){open(b.dataset.l,S.mode=='mix'?'learn':S.mode);$('wrap').scrollIntoView({block:'center'})}};
+$('wipe').onclick=()=>{prog={};save();draw()};
+addEventListener('keydown',e=>{if(drilling()||e.target.closest('#board'))return;if(e.key=='ArrowRight')$('next').click();if(e.key=='ArrowLeft')$('back').click()});
+const boot=d=>{const l=d&&LINES.find(x=>x.id==d.id);open(l?d.id:'be3',l?d.mode:'learn');if(l&&S.mode=='learn'){goto(Math.min(d.ply,L.m.length));draw()}};
+window.claude?.hot?.snapshot(()=>({...S}));
+boot();window.claude?.hot?.ready?window.claude.hot.ready(d=>d&&d.id&&boot(d)):boot(window.claude?.hot?.data);
+}</script></body></html>
